@@ -71,7 +71,80 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 ---
 
 ## Phase 2: SNI discovery
-Watcher/host, item properties, identity resolution with fake `/proc`, mock SNI application, D-Bus tests.
+
+Exit criteria: applications implementing SNI are discovered automatically and
+resolved to the correct desktop ID; registration behaviour is covered by
+automated tests.
+
+### T-006: Watcher ownership strategy
+
+- **Status:** todo
+- **Covers:** FR-DISC-01, FR-DISC-02, NFR-REL-02
+- **Acceptance criteria:**
+  - ADR deciding what happens when `org.kde.StatusNotifierWatcher` is already owned by another process (take over, queue for the name, or act as host only against the existing watcher), and what happens when ownership is lost or regained at runtime.
+  - The decision covers how already-registered items are picked up in each case.
+  - The decision is reflected in the T-008 acceptance criteria.
+
+### T-007: Scriptable mock SNI item
+
+- **Status:** todo
+- **Covers:** NFR-TEST-03, NFR-TEST-05 (partial)
+- **Acceptance criteria:**
+  - `tests/mocks/` gjs module/script that exports `org.kde.StatusNotifierItem` on a configurable bus name and object path and registers with the watcher (both service-name and object-path forms).
+  - Can change icon name, pixmap, attention icon, overlay icon, title, tooltip and status at runtime, emitting the matching `New*` signals.
+  - Records `Activate` / `SecondaryActivate` calls; can be configured to fail `Activate()` with `UnknownMethod`.
+  - Can unregister by releasing its name or exiting; usable from D-Bus tests and runnable standalone.
+  - Its own D-Bus test proves properties and signals are visible on the bus.
+
+### T-008: StatusNotifierWatcher service
+
+- **Status:** todo
+- **Covers:** FR-DISC-01 … FR-DISC-07, NFR-REL-01, NFR-REL-05
+- **Acceptance criteria:**
+  - `src/dbus/statusNotifierWatcher.js` implements `org.kde.StatusNotifierWatcher` per the T-006 ADR: `RegisterStatusNotifierItem` (bus name or object path), `RegisterStatusNotifierHost`, `RegisteredStatusNotifierItems`, `IsStatusNotifierHostRegistered`, `ProtocolVersion`, and the registered/unregistered signals.
+  - Registration bookkeeping lives in a pure core registry: no duplicates, removal when the owner's bus name vanishes, clean re-registration after a restart.
+  - All bus names, watches and exported objects are released through the `CleanupTracker`.
+  - D-Bus tests (using T-007): single and multiple items, duplicate registration, unregister by name loss, restart, malformed registration arguments.
+
+### T-009: SNI item properties
+
+- **Status:** todo
+- **Covers:** FR-ICON-02 … FR-ICON-06, FR-ATT-01, NFR-REL-03, NFR-LOG-06
+- **Acceptance criteria:**
+  - `src/dbus/statusNotifierItem.js` reads the SNI properties (Id, Title, Status, WindowId, IconName, IconPixmap, Overlay*, Attention*, ToolTip, ItemIsMenu, Menu, Category) and re-reads the affected ones on `NewTitle`, `NewIcon`, `NewAttentionIcon`, `NewOverlayIcon`, `NewToolTip`, `NewStatus`.
+  - `src/core/statusNotifierState.js` (pure) normalizes them: status validation, pixmap selection by size, missing or malformed values tolerated with a WARN, one state object per item.
+  - Property updates are logged at DEBUG only; nothing sensitive is logged.
+  - Unit tests for normalization; D-Bus tests for property reads and signal-driven updates using T-007.
+
+### T-010: Process information
+
+- **Status:** todo
+- **Covers:** FR-ID-01, FR-ID-02, NFR-PERF-03, NFR-PRIV-05, NFR-REL-04
+- **Acceptance criteria:**
+  - `src/system/processInfo.js`: bus name → PID (`GetConnectionUnixProcessID`), and reading `/proc/<pid>/cgroup`, `/proc/<pid>/stat` and `/proc/<pid>/root/.flatpak-info`, with an injectable `/proc` root.
+  - Pure parsers in `src/core` for cgroup scopes (`app-flatpak-*`, `app-gnome-*`, `snap.*`), stat ppid (including process names with spaces and parentheses) and `.flatpak-info`, with unit tests.
+  - Processes that exit mid-read are handled without throwing.
+  - Command lines are never read or logged.
+
+### T-011: Application identity resolution
+
+- **Status:** todo
+- **Covers:** FR-ID-01 … FR-ID-08, NFR-LOG-05
+- **Acceptance criteria:**
+  - `src/core/applicationIdentity.js` implements the FR-ID chain (PID → window tracker → cgroup → `.flatpak-info` → parent walk → `Id`/`Title` lookup), with process info and Shell lookups injected.
+  - Results are lowercase canonical desktop IDs, cached per bus name, dropped when the name vanishes, and re-resolved on re-registration.
+  - The successful step is logged at INFO.
+  - Unit tests with fake `/proc` fixtures: host `app-gnome-*` scope, Flatpak (cgroup and `.flatpak-info`), Snap, Electron helper needing a parent walk, unresolvable process falling back to `Id`/`Title`, and a process that exits mid-resolution.
+
+### T-012: Tray manager wiring
+
+- **Status:** todo
+- **Covers:** phase 2 exit criteria, FR-DISC-03, FR-DISC-06, FR-LIFE-02
+- **Acceptance criteria:**
+  - `src/core/trayManager.js` connects watcher events → item proxies → identity resolution → registry, and keeps one normalized entry per item.
+  - `extension.js` wires real implementations; everything is released on disable.
+  - Discovery and the resolved identity are logged.
+  - The integration test is extended: a mock item started inside the headless session is discovered and resolved, and removed when it exits; repeated enable/disable still passes.
 
 ## Phase 3: Tray UI
 Panel placement before Quick Settings, icons, raise-or-activate, attention indicators.
