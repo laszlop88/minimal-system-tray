@@ -116,6 +116,8 @@ the identity resolver match the item through the real `Shell.AppSystem`.
 Afterwards it checks the shell log:
 
 - one `enabled` and one `disabling` line per cycle plus the discovery pass,
+- the tray container was placed directly before Quick Settings on every enable
+  (`index + 1 == quickSettingsIndex`) and removed on every disable,
 - the mock item was added and its application identity resolved,
 - no `[minimal-system-tray] [...] ERROR` lines,
 - no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.

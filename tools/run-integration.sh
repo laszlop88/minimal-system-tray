@@ -185,6 +185,24 @@ enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$LOG" || true)
 disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$LOG" || true)
 [[ "$enabled" -eq "$expected" ]] || problems+=("expected $expected 'enabled' log lines, found $enabled")
 [[ "$disabling" -eq "$expected" ]] || problems+=("expected $expected 'disabling' log lines, found $disabling")
+# Panel placement (T-013, ADR 0011): once per enable, directly before Quick Settings.
+placed=$(grep -F "$PREFIX [PanelPlacement] INFO tray container placed" "$LOG" || true)
+placed_count=$(grep -c . <<<"$placed" || true)
+[[ -n "$placed" && "$placed_count" -eq "$expected" ]] ||
+    problems+=("expected $expected 'tray container placed' lines, found ${placed_count:-0}")
+while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    if [[ "$line" =~ mode=before-quick-settings\ index=([0-9]+)\ quickSettingsIndex=([0-9]+) ]]; then
+        (( BASH_REMATCH[2] == BASH_REMATCH[1] + 1 )) ||
+            problems+=("tray not directly before Quick Settings: ${line#*INFO }")
+    else
+        problems+=("unexpected placement: ${line#*INFO }")
+    fi
+done <<<"$placed"
+removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" "$LOG" || true)
+[[ "$removed_count" -eq "$expected" ]] ||
+    problems+=("expected $expected 'tray container removed' lines, found $removed_count")
+
 added=$(grep -F "$PREFIX [TrayManager] INFO tray item added" "$LOG" | head -n1 || true)
 if [[ -z "$added" ]]; then
     problems+=("mock item was not added to the tray")
@@ -212,7 +230,8 @@ if [[ "$status" -ne 0 || ${#problems[@]} -gt 0 ]]; then
     exit 1
 fi
 
-echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, mock item discovered,"
-echo "resolved and removed, no extension errors."
+echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
+echo "Quick Settings and removed each time, mock item discovered, resolved and removed, no errors."
+echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

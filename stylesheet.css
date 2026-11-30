@@ -1,3 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* Styles for the tray container, icons and badges are added in phase 3 (tray UI). */
+/* Tray container, inserted before Quick Settings (ADR 0011).
+ * Icon and badge styles follow in T-014 and T-016. */
+.minimal-system-tray {
+    spacing: 0;
+}

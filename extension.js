@@ -6,7 +6,7 @@
 // with one CleanupTracker; disable() releases them all in reverse order
 // (FR-LIFE-02/03).
 //
-//   StatusNotifierWatcher ──items──▶ TrayManager ──entries──▶ (UI, phase 3)
+//   StatusNotifierWatcher ──items──▶ TrayManager ──entries──▶ panel container (ADR 0011)
 //                                      │  ├─ StatusNotifierItemProxy per item
 //                                      │  └─ ApplicationIdentityResolver
 //                                      │        ├─ ProcessInfo (/proc, bus PIDs)
@@ -24,6 +24,7 @@ import {TrayManager} from './src/core/trayManager.js';
 import {StatusNotifierItemProxy} from './src/dbus/statusNotifierItem.js';
 import {StatusNotifierWatcher} from './src/dbus/statusNotifierWatcher.js';
 import {ProcessInfo} from './src/system/processInfo.js';
+import {PanelPlacement} from './src/ui/panelPlacement.js';
 import {createShellApps} from './src/ui/shellApps.js';
 
 export default class MinimalSystemTrayExtension extends Extension {
@@ -53,6 +54,10 @@ export default class MinimalSystemTrayExtension extends Extension {
 
     _startTray() {
         const connection = Gio.DBus.session;
+
+        const placement = new PanelPlacement({logger: createLogger('PanelPlacement')});
+        placement.insert();
+        this._tracker.add('panel container', () => placement.remove());
 
         const identity = new ApplicationIdentityResolver({
             processInfo: new ProcessInfo({connection, logger: createLogger('AppIdentity')}),

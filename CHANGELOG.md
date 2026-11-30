@@ -55,5 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   StatusNotifierWatcher; every registered item is read, resolved to its
   application through GNOME Shell's window tracker and app system, and kept
   as a tray entry until it exits. No icons are drawn yet (phase 3).
+- Panel placement (T-013, ADR 0011): the tray container is inserted into the
+  top panel directly before Quick Settings and removed on disable; if Quick
+  Settings is missing it is appended to the right side with a warning.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

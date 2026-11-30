@@ -15,3 +15,4 @@ New ADRs start from [template.md](template.md) (or the `/new-adr` Claude skill).
 | [0008](0008-local-checks-before-commit.md) | No CI; local checks enforced before every commit | Accepted |
 | [0009](0009-ticket-file.md) | Track work in a single ticket file | Accepted |
 | [0010](0010-watcher-ownership-wait-in-line.md) | Watcher ownership: wait in line, never take over | Accepted |
+| [0011](0011-panel-placement-before-quick-settings.md) | Panel placement: insert before the Quick Settings actor | Accepted |

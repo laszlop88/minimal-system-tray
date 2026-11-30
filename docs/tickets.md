@@ -179,13 +179,16 @@ application forward, including when its window is on another workspace.
 
 ### T-013: Panel container and placement
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-PANEL-01, FR-PANEL-02, FR-PANEL-03, NFR-ARCH-04, FR-LIFE-02
 - **Acceptance criteria:**
   - ADR recording the reliance on GNOME Shell internals (`Main.panel._rightBox`, `Main.panel.statusArea.quickSettings`), how the container is inserted directly before the Quick Settings actor (never by coordinates or a fixed index), and the fallback when Quick Settings is missing.
   - `src/ui/panelPlacement.js` is the only module touching those internals; it inserts and removes the tray container (`St.BoxLayout`) and logs placement (`PanelPlacement`).
   - The container is removed and destroyed on disable, leaving the panel exactly as before.
   - The integration test asserts the container sits immediately before Quick Settings after each enable, and is gone after disable.
+- **ADRs:** [0011](adr/0011-panel-placement-before-quick-settings.md)
+- **Commit:** `feat(ui): tray container before Quick Settings (T-013)`
+- **Note:** verified in the headless GNOME Shell 51: `index=5 quickSettingsIndex=6 siblings=7` on every enable; removed on every disable.
 
 ### T-014: Icon rendering
 
