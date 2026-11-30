@@ -57,7 +57,7 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 
 ### T-005: Headless integration smoke test
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-TEST-01, NFR-TEST-04 (partial)
 - **Acceptance criteria:**
   - `make test-integration` starts a headless GNOME Shell with a virtual monitor on a private D-Bus session, with the staged extension available and without touching the user's extension settings.
@@ -65,6 +65,8 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
   - Expected run time about 10–20 s; a hard 90 s timeout fails the run. Not part of `make check`.
   - The run cleans up its processes and temporary directories, also on timeout.
   - `docs/testing.md` documents how to run it and read its output.
+- **ADRs:** none (approach set in ADR 0005)
+- **Commit:** `test(integration): headless GNOME Shell smoke test (T-005)`
 
 ---
 

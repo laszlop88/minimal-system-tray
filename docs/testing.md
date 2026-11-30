@@ -58,9 +58,39 @@ prefix.
 
 ## Integration tests
 
-Ticket T-005. A headless GNOME Shell with a virtual monitor on a private bus,
-enabling and disabling the staged extension and checking the log for errors.
-Expected run time 10–20 s, hard limit 90 s.
+`make test-integration` (script: `tools/run-integration.sh`) stages the
+extension and starts a headless GNOME Shell (`--headless --wayland --no-x11
+--virtual-monitor 1280x800`) inside `dbus-run-session`, with:
+
+- temporary `XDG_DATA_HOME` / `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` /
+  `XDG_STATE_HOME` / `XDG_RUNTIME_DIR` (the staged extension is copied into
+  the temporary data dir),
+- `GSETTINGS_BACKEND=memory`, so enabling the extension never changes your
+  real settings,
+- no `DISPLAY` / `WAYLAND_DISPLAY` from your session.
+
+It then enables and disables the extension `CYCLES` times (default 3) with
+`gnome-extensions`, waiting for the `ACTIVE` / `INACTIVE` state each time and
+failing immediately on `ERROR`. Afterwards it checks the shell log:
+
+- exactly one `enabled` and one `disabling` line from the extension per cycle,
+- no `[minimal-system-tray] [...] ERROR` lines,
+- no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.
+
+Typical run: a few seconds; hard limit 90 s (`INTEGRATION_TIMEOUT` in the
+Makefile). The temporary directory and shell are removed even on failure.
+Not part of `make check`.
+
+Output (git-ignored, kept after the run):
+
+| File | Content |
+|---|---|
+| `tests/integration/output/shell.log` | GNOME Shell output, including all extension log lines |
+| `tests/integration/output/session.log` | private bus daemon and services it activated (portals etc.); noise, useful only when the shell fails to start |
+
+On failure the script lists the failed assertions and the extension's log
+lines. Variables: `CYCLES`, `STARTUP_TIMEOUT` (default 30 s), e.g.
+`CYCLES=10 make test-integration`.
 
 ## Fixtures and privacy
 

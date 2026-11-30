@@ -23,5 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extension lifecycle (T-004): `CleanupTracker` releases every resource
   registered during enable in reverse order on disable, logs failing
   disposers without stopping, and is reusable across enable/disable cycles.
+- Headless integration smoke test (T-005): `make test-integration` runs
+  GNOME Shell headless on a private bus with isolated XDG directories and
+  in-memory settings, cycles enable/disable 3 times and checks the log.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

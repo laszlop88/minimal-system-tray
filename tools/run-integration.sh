@@ -1,14 +1,162 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Headless GNOME Shell integration tests.
+# Headless GNOME Shell integration smoke test (T-005, ADR 0005).
 #
-# Placeholder: the real runner (headless shell with a virtual monitor on a
-# private D-Bus session, enable/disable cycles, log assertions) is ticket T-005.
+# Starts a headless GNOME Shell with a virtual monitor on a private D-Bus
+# session, with private XDG directories and an in-memory GSettings backend,
+# so neither the running desktop session nor the user's settings are touched.
+# Then enables and disables the staged extension CYCLES times and checks the
+# shell log.
+#
 # Usage: tools/run-integration.sh <staged-extension-dir>
+# Env:   CYCLES (default 3), STARTUP_TIMEOUT (default 30 s)
+# Output: tests/integration/output/shell.log    GNOME Shell output
+#         tests/integration/output/session.log  private bus + activated services
 
 set -euo pipefail
 
-echo "Integration tests are not implemented yet (ticket T-005)." >&2
-echo "Staged extension: ${1:-<none>}" >&2
-exit 1
+UUID=minimal-system-tray@laszlop88.github.io
+PREFIX='[minimal-system-tray]'
+CYCLES=${CYCLES:-3}
+STARTUP_TIMEOUT=${STARTUP_TIMEOUT:-30}
+STATE_TIMEOUT=10
+
+# --------------------------------------------------------------------------
+# Inner part: runs inside dbus-run-session with the isolated environment.
+# --------------------------------------------------------------------------
+if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
+    log=$MST_LOG
+    shell_pid=
+
+    stop_shell() {
+        if [[ -n "$shell_pid" ]] && kill -0 "$shell_pid" 2>/dev/null; then
+            kill -TERM "$shell_pid" 2>/dev/null || true
+            for _ in $(seq 50); do
+                kill -0 "$shell_pid" 2>/dev/null || break
+                sleep 0.1
+            done
+            kill -KILL "$shell_pid" 2>/dev/null || true
+            wait "$shell_pid" 2>/dev/null || true
+        fi
+        shell_pid=
+    }
+    trap stop_shell EXIT
+
+    fail() {
+        echo "FAIL: $*" # stdout: stderr goes to the session log
+        exit 1
+    }
+
+    state() {
+        gnome-extensions info "$UUID" 2>/dev/null |
+            sed -n 's/^[[:space:]]*State:[[:space:]]*//p' | head -n1
+    }
+
+    wait_state() { # wait_state <expected-state-regex> <what>
+        local s=
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            s=$(state)
+            [[ "$s" =~ $1 ]] && return 0
+            [[ "$s" == ERROR || "$s" == OUT_OF_DATE ]] && fail "$2: extension state is $s"
+            sleep 0.1
+        done
+        fail "$2: extension state is '${s:-unknown}', expected $1"
+    }
+
+    gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 \
+        >"$log" 2>&1 &
+    shell_pid=$!
+
+    gdbus wait --session --timeout "$STARTUP_TIMEOUT" org.gnome.Shell ||
+        fail "GNOME Shell did not appear on the bus within ${STARTUP_TIMEOUT}s"
+
+    # The extension is discovered during startup; wait until the shell knows it.
+    for _ in $(seq $((STARTUP_TIMEOUT * 10))); do
+        [[ -n "$(state)" ]] && break
+        kill -0 "$shell_pid" 2>/dev/null || fail "GNOME Shell exited during startup"
+        sleep 0.1
+    done
+    [[ -n "$(state)" ]] || fail "extension $UUID was not discovered by the shell"
+    echo "shell started; initial state: $(state)"
+
+    for cycle in $(seq "$CYCLES"); do
+        gnome-extensions enable "$UUID"
+        wait_state '^(ACTIVE|ENABLED)$' "cycle $cycle enable"
+        gnome-extensions disable "$UUID"
+        wait_state '^(INACTIVE|DISABLED)$' "cycle $cycle disable"
+        echo "cycle $cycle: enable/disable ok"
+    done
+
+    stop_shell
+    exit 0
+fi
+
+# --------------------------------------------------------------------------
+# Outer part: prepare an isolated environment, run, assert on the log.
+# --------------------------------------------------------------------------
+STAGE=${1:?usage: $0 <staged-extension-dir>}
+[[ -f "$STAGE/metadata.json" ]] || { echo "no metadata.json in $STAGE (run make stage)" >&2; exit 2; }
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+OUT_DIR=$REPO/tests/integration/output
+LOG=$OUT_DIR/shell.log
+SESSION_LOG=$OUT_DIR/session.log # private bus daemon and activated services
+mkdir -p "$OUT_DIR"
+: >"$LOG"
+
+WORK=$(mktemp -d -t minimal-system-tray-it.XXXXXX)
+cleanup() {
+    rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+mkdir -p "$WORK"/{data/gnome-shell/extensions,config,cache,state,runtime}
+chmod 700 "$WORK/runtime"
+cp -r "$STAGE" "$WORK/data/gnome-shell/extensions/$UUID"
+
+started=$(date +%s)
+status=0
+env -u DISPLAY -u WAYLAND_DISPLAY \
+    XDG_DATA_HOME="$WORK/data" \
+    XDG_CONFIG_HOME="$WORK/config" \
+    XDG_CACHE_HOME="$WORK/cache" \
+    XDG_STATE_HOME="$WORK/state" \
+    XDG_RUNTIME_DIR="$WORK/runtime" \
+    GSETTINGS_BACKEND=memory \
+    GIO_USE_VFS=local \
+    MST_INTEGRATION_INNER=1 \
+    MST_LOG="$LOG" \
+    CYCLES="$CYCLES" STARTUP_TIMEOUT="$STARTUP_TIMEOUT" \
+    dbus-run-session -- "$0" 2>"$SESSION_LOG" || status=$?
+elapsed=$(( $(date +%s) - started ))
+
+# Assertions on the shell log.
+problems=()
+enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$LOG" || true)
+disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$LOG" || true)
+[[ "$enabled" -eq "$CYCLES" ]] || problems+=("expected $CYCLES 'enabled' log lines, found $enabled")
+[[ "$disabling" -eq "$CYCLES" ]] || problems+=("expected $CYCLES 'disabling' log lines, found $disabling")
+if grep -E "\\[minimal-system-tray\\] \\[[A-Za-z]+\\] ERROR" "$LOG" >/dev/null; then
+    problems+=("extension logged ERROR lines")
+fi
+# GNOME Shell reports exceptions from enable()/disable() as
+# "Extension <uuid>: <error>", and uncaught errors as "JS ERROR ... <uuid>".
+if grep -F "Extension $UUID:" "$LOG" >/dev/null ||
+   grep -E "JS ERROR|JS WARNING" "$LOG" | grep -F "$UUID" >/dev/null; then
+    problems+=("GNOME Shell reported errors from the extension")
+fi
+
+if [[ "$status" -ne 0 || ${#problems[@]} -gt 0 ]]; then
+    echo
+    echo "Integration test FAILED after ${elapsed}s (runner exit $status)."
+    for p in "${problems[@]}"; do echo "  - $p"; done
+    echo "Extension log lines:"
+    grep -F "$PREFIX" "$LOG" | sed 's/^/  /' || true
+    echo "Full shell log: $LOG"
+    echo "D-Bus session log: $SESSION_LOG"
+    exit 1
+fi
+
+echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, no extension errors."
+echo "Shell log: $LOG"

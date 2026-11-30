@@ -22,7 +22,7 @@ First run: `npm install` (or any `make lint`, which installs dev dependencies).
 | `make test` | Unit tests under Node (no GNOME needed), with coverage report |
 | `make test-dbus` | D-Bus tests under gjs on a private `dbus-run-session` bus |
 | `make check` | `lint` + `test` + `test-dbus`; **must pass before every commit** |
-| `make test-integration` | Headless nested GNOME Shell tests (T-005; not yet implemented) |
+| `make test-integration` | Headless GNOME Shell: enable/disable cycles, log checks (isolated settings) |
 | `make nested` | Install, then start an interactive nested GNOME Shell |
 | `make install` / `make uninstall` | Copy the runtime files to / remove them from `~/.local/share/gnome-shell/extensions/<uuid>/` |
 | `make pack` | Build `build/<uuid>.shell-extension.zip` |
@@ -62,9 +62,9 @@ Never test in your primary session. Two isolated options:
   the nested session. Note: the nested shell shares your user's dconf settings,
   so enabling the extension there also enables it in your real session at its
   next login; disable it again afterwards if that is not wanted.
-- **Automated:** `make test-integration` (T-005) uses
+- **Automated:** `make test-integration` uses
   `gnome-shell --headless --virtual-monitor`, needs no viewer, and isolates
-  settings.
+  settings and XDG directories (see [testing.md](testing.md#integration-tests)).
 
 Logs: the nested shell logs to the terminal; your real session logs to the
 journal (`journalctl --user -b -g minimal-system-tray`).
