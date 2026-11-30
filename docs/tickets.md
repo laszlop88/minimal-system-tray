@@ -172,7 +172,81 @@ automated tests.
 ---
 
 ## Phase 3: Tray UI
-Panel placement before Quick Settings, icons, raise-or-activate, attention indicators.
+
+Exit criteria: the extension works as a minimal universal system tray. Icons
+appear immediately before Quick Settings, and clicking an icon brings its
+application forward, including when its window is on another workspace.
+
+### T-013: Panel container and placement
+
+- **Status:** todo
+- **Covers:** FR-PANEL-01, FR-PANEL-02, FR-PANEL-03, NFR-ARCH-04, FR-LIFE-02
+- **Acceptance criteria:**
+  - ADR recording the reliance on GNOME Shell internals (`Main.panel._rightBox`, `Main.panel.statusArea.quickSettings`), how the container is inserted directly before the Quick Settings actor (never by coordinates or a fixed index), and the fallback when Quick Settings is missing.
+  - `src/ui/panelPlacement.js` is the only module touching those internals; it inserts and removes the tray container (`St.BoxLayout`) and logs placement (`PanelPlacement`).
+  - The container is removed and destroyed on disable, leaving the panel exactly as before.
+  - The integration test asserts the container sits immediately before Quick Settings after each enable, and is gone after disable.
+
+### T-014: Icon rendering
+
+- **Status:** todo
+- **Covers:** FR-ICON-01 … FR-ICON-05, FR-ICON-07, FR-ICON-08, FR-ICON-09, NFR-PERF-02
+- **Acceptance criteria:**
+  - `src/ui/trayIcon.js` renders an entry's icon with native widgets (`St.Icon` / `St.Bin`) at the standard panel icon size, using standard panel styling, preserving aspect ratio, vertically centered, without extra backgrounds or borders.
+  - `IconName` is resolved through the icon theme, honouring the item's `IconThemePath`; `IconPixmap` is rendered when no usable name exists.
+  - Pure core helpers (unit-tested): ARGB32 (network byte order) → RGBA conversion, and choosing the physical pixmap size from logical size × scale factor (HiDPI and fractional scaling).
+  - Overlay icons are drawn when provided; a missing or broken icon shows a generic fallback icon, never an empty slot.
+  - Decoding happens only when the icon actually changed.
+
+### T-015: Binding tray entries to icons
+
+- **Status:** todo
+- **Covers:** FR-ICON-01, FR-ICON-06, FR-DISC-06, FR-LIFE-02, FR-LIFE-03
+- **Acceptance criteria:**
+  - Each TrayManager entry gets exactly one icon in the container; `Passive` items are shown too.
+  - Updates touch only what changed (driven by `changedKeys`); icon order is stable (registration order).
+  - Icons are removed when their application exits, and all icons are destroyed on disable; repeated enable/disable leaves no actors behind.
+  - The integration test asserts the mock item's icon appears and disappears (via log lines or an actor count).
+
+### T-016: Attention indicator
+
+- **Status:** todo
+- **Covers:** FR-ATT-01 … FR-ATT-04, FR-CNT-10
+- **Acceptance criteria:**
+  - Pure core rule (unit-tested): which icon to show (normal vs attention icon) and whether to show the red dot, for every status and icon combination.
+  - `NeedsAttention` shows the application's attention icon when available, otherwise a small red dot in the icon corner, styled in `stylesheet.css` and sized relative to the icon.
+  - The indicator updates immediately on `NewStatus` and disappears when the status changes back.
+  - The badge position and API leave room for the numeric badge of phase 4 (one badge per icon).
+
+### T-017: Click decision and SNI activation calls
+
+- **Status:** todo
+- **Covers:** FR-ACT-01 … FR-ACT-04, FR-ACT-06, NFR-TEST-02, NFR-TEST-03
+- **Acceptance criteria:**
+  - Pure core decision function (unit-tested) for the four FR-ACT cases: has windows and not focused → raise; focused → `Activate`; no windows or unidentified → `Activate`; `Activate` failed → raise if it has windows, logged at WARN.
+  - `StatusNotifierItemProxy` gains `activate(x, y)` and `secondaryActivate(x, y)` returning success or a described error.
+  - D-Bus tests with the mock item: calls arrive with coordinates; the `failActivate` mock yields `UnknownMethod` handled as a failure, not an exception.
+
+### T-018: Click handling in the panel
+
+- **Status:** todo
+- **Covers:** FR-ACT-01 … FR-ACT-05, FR-ACT-07 (hook only), NFR-LOG-05
+- **Acceptance criteria:**
+  - `src/ui/appActivation.js` executes the T-017 decision: raise and focus through `Shell.App.activate()` (switching workspace if needed) or call `Activate(x, y)` with the icon's screen position.
+  - Any panel grab or open menu is released before activating, so the raised window gets keyboard focus.
+  - Each click is logged with the outcome (`raised` / `activated` / `fallback-raised` / `failed`) and the desktop ID.
+  - A hook for clearing notification counts on click is in place for phase 4 (no-op until then).
+
+### T-019: GTK test application
+
+- **Status:** todo
+- **Covers:** NFR-TEST-05, FR-ACT-01, FR-ACT-02, NFR-TEST-04 (partial)
+- **Acceptance criteria:**
+  - `tests/mocks/` GTK app with a real window, a desktop file and an SNI item (reusing the mock item), with options to ignore `Activate()` and to toggle attention/icon from its window.
+  - Documented use in the nested shell (`make nested`) for manual checks.
+  - Integration test: with the app's window on another workspace, a simulated click on its tray icon raises it (verified via focus / workspace change in the shell log), and with the app focused the click reaches `Activate()`.
+
+---
 
 ## Phase 4: Counts
 LauncherEntry, notification observation, badge priority, click-to-clear.
