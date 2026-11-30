@@ -2,7 +2,8 @@
 
 Process: [ADR 0009](adr/0009-ticket-file.md). Work top to bottom; pick the
 first `todo` ticket. Only the current phase is detailed; later phases are
-broken down when they start.
+broken down when they start. Ticket IDs are never reused: a dropped ticket
+is kept with status `withdrawn` and a reason.
 
 Requirement IDs refer to [functional.md](requirements/functional.md) and
 [non-functional.md](requirements/non-functional.md).
@@ -38,14 +39,10 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 
 ### T-003: DEBUG logging configuration
 
-- **Status:** todo
-- **Covers:** NFR-LOG-03
-- **Acceptance criteria:**
-  - ADR choosing the mechanism (GSettings key with schema vs environment variable vs other).
-  - Wire the chosen source to `setLevel()` in `logger.js` (already implemented and tested in T-002).
-  - DEBUG can be turned on and off without reinstalling; INFO is the default.
-  - If a schema is added: `schemas/` is in `RUNTIME_FILES`, packaging and README install steps are updated, and install/pack still work.
-  - Tests for the level-selection logic.
+- **Status:** withdrawn (2026-11-30)
+- **Reason:** a runtime switch for DEBUG logging is not needed. The level stays
+  INFO; developers can call `setLevel(Level.DEBUG)` locally while debugging.
+  NFR-LOG-03 updated accordingly.
 
 ### T-004: Extension lifecycle and resource cleanup
 

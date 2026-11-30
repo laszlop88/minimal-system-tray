@@ -45,7 +45,7 @@ Stable IDs as in [functional.md](functional.md). These apply to every change.
 |---|---|
 | NFR-LOG-01 | All modules log through the single shared `logger.js`; no module writes its own log output. |
 | NFR-LOG-02 | Output goes to the GNOME Shell journal through GJS logging facilities. No log files and no external logging service. |
-| NFR-LOG-03 | Levels: DEBUG, INFO, WARN, ERROR. INFO is the default. DEBUG is configurable (mechanism decided in an ADR). |
+| NFR-LOG-03 | Levels: DEBUG, INFO, WARN, ERROR. INFO is the level in use; there is no user-facing switch for DEBUG (developers may change the level in code while debugging). |
 | NFR-LOG-04 | Every message carries the prefix `[minimal-system-tray]` and a category from: Extension, TrayManager, PanelPlacement, AppActivation, AppIdentity, SNIWatcher, SNIItem, LauncherEntry, NotificationManager, NotificationCounter, TrayIcon. |
 | NFR-LOG-05 | Significant events are logged: init/shutdown; D-Bus service registration; item registration/removal; property retrieval; identity resolution and the step that succeeded; icon creation/removal; activation (raised vs `Activate()`); icon/attention changes; LauncherEntry updates and sender loss; notification arrival/replacement/dismissal and association; panel integration/cleanup; D-Bus connection changes. |
 | NFR-LOG-06 | High-frequency protocol events (property updates and similar) are DEBUG only. |
