@@ -29,7 +29,7 @@ any part of GNOME Shell.
 | ID | Requirement |
 |---|---|
 | FR-DISC-01 | The extension must register as a StatusNotifierHost. |
-| FR-DISC-02 | The extension must provide the `org.kde.StatusNotifierWatcher` service, or integrate with an existing watcher if one is already present. |
+| FR-DISC-02 | The extension must provide the `org.kde.StatusNotifierWatcher` service. It never takes the name over from another owner; while another process owns it, the tray waits in line, shows no indicators and logs a WARN, and it becomes the watcher as soon as the name is free (ADR 0010). |
 | FR-DISC-03 | Items registering with the watcher must be discovered automatically, without a predefined application list. |
 | FR-DISC-04 | Multiple items from different applications must be supported simultaneously. |
 | FR-DISC-05 | Items registering while GNOME Shell is running must be detected. |

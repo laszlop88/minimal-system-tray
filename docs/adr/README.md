@@ -14,3 +14,4 @@ New ADRs start from [template.md](template.md) (or the `/new-adr` Claude skill).
 | [0007](0007-dev-tooling.md) | Development tooling: ESLint, Makefile, one runtime-file list | Accepted |
 | [0008](0008-local-checks-before-commit.md) | No CI; local checks enforced before every commit | Accepted |
 | [0009](0009-ticket-file.md) | Track work in a single ticket file | Accepted |
+| [0010](0010-watcher-ownership-wait-in-line.md) | Watcher ownership: wait in line, never take over | Accepted |

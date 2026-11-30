@@ -47,6 +47,9 @@ X11/XEmbed, application-specific integrations.
 
 - GNOME Shell **51**, **Wayland** session.
 - Nothing else at runtime.
+- Only one system tray implementation enabled at a time. If another tray
+  extension already provides the tray service, Minimal System Tray stays empty
+  (and logs a warning) until that one is disabled.
 
 ## Installation (manual)
 

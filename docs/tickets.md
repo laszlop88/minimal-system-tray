@@ -78,12 +78,14 @@ automated tests.
 
 ### T-006: Watcher ownership strategy
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-DISC-01, FR-DISC-02, NFR-REL-02
 - **Acceptance criteria:**
   - ADR deciding what happens when `org.kde.StatusNotifierWatcher` is already owned by another process (take over, queue for the name, or act as host only against the existing watcher), and what happens when ownership is lost or regained at runtime.
   - The decision covers how already-registered items are picked up in each case.
   - The decision is reflected in the T-008 acceptance criteria.
+- **ADRs:** [0010](adr/0010-watcher-ownership-wait-in-line.md)
+- **Commit:** `docs(adr): watcher ownership, wait in line (T-006)`
 
 ### T-007: Scriptable mock SNI item
 
@@ -101,10 +103,11 @@ automated tests.
 - **Status:** todo
 - **Covers:** FR-DISC-01 … FR-DISC-07, NFR-REL-01, NFR-REL-05
 - **Acceptance criteria:**
-  - `src/dbus/statusNotifierWatcher.js` implements `org.kde.StatusNotifierWatcher` per the T-006 ADR: `RegisterStatusNotifierItem` (bus name or object path), `RegisterStatusNotifierHost`, `RegisteredStatusNotifierItems`, `IsStatusNotifierHostRegistered`, `ProtocolVersion`, and the registered/unregistered signals.
+  - Name ownership per [ADR 0010](adr/0010-watcher-ownership-wait-in-line.md): owned with no replace flags; while queued, no indicators and one WARN; on acquisition, export, emit `StatusNotifierHostRegistered` and scan for `org.kde.StatusNotifierItem-*` names; on loss, drop all items and wait again.
+  - `src/dbus/statusNotifierWatcher.js` implements `org.kde.StatusNotifierWatcher`: `RegisterStatusNotifierItem` (bus name or object path), `RegisterStatusNotifierHost`, `RegisteredStatusNotifierItems`, `IsStatusNotifierHostRegistered`, `ProtocolVersion`, and the registered/unregistered signals.
   - Registration bookkeeping lives in a pure core registry: no duplicates, removal when the owner's bus name vanishes, clean re-registration after a restart.
   - All bus names, watches and exported objects are released through the `CleanupTracker`.
-  - D-Bus tests (using T-007): single and multiple items, duplicate registration, unregister by name loss, restart, malformed registration arguments.
+  - D-Bus tests (using T-007): single and multiple items, duplicate registration, unregister by name loss, restart, malformed registration arguments, name already owned by another process (queued, then acquired when it exits), pickup of pre-existing `org.kde.StatusNotifierItem-*` items.
 
 ### T-009: SNI item properties
 
