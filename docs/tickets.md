@@ -46,12 +46,14 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 
 ### T-004: Extension lifecycle and resource cleanup
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-LIFE-01, FR-LIFE-02, FR-LIFE-03
 - **Acceptance criteria:**
   - A core cleanup tracker (pure, unit-tested) that registers disposers and releases them in reverse order on disable, logging (not throwing) individual failures.
   - `extension.js` is the composition root: creates logger and tracker on enable, releases everything on disable.
   - Unit tests cover ordering, double-dispose safety and failure handling.
+- **ADRs:** none
+- **Commit:** `feat(core): cleanup tracker and extension lifecycle (T-004)`
 
 ### T-005: Headless integration smoke test
 

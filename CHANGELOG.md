@@ -20,5 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reports for JS exceptions, GLib/Gio errors (domain, code) and remote D-Bus
   errors, redaction of sensitive context keys, pluggable sinks that never
   throw to callers.
+- Extension lifecycle (T-004): `CleanupTracker` releases every resource
+  registered during enable in reverse order on disable, logs failing
+  disposers without stopping, and is reusable across enable/disable cycles.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

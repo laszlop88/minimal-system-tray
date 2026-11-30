@@ -38,7 +38,10 @@ The source of truth for behaviour is `docs/requirements/functional.md` and
 - D-Bus details never reach `src/ui`; the UI consumes normalized state.
 - Each use of non-public GNOME Shell API is isolated in one module and
   documented there (panel placement, notification observation).
-- Every resource acquired on enable must be released on disable (FR-LIFE-02).
+- Every resource acquired on enable must be released on disable (FR-LIFE-02):
+  register it with the `CleanupTracker` (`src/core/cleanupTracker.js`) right
+  where it is acquired, e.g. `tracker.add('SNI watcher name', () => Gio.bus_unown_name(id))`.
+  Use the returned release function for resources freed earlier.
 
 ## Privacy
 
