@@ -116,13 +116,16 @@ automated tests.
 
 ### T-009: SNI item properties
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-02 … FR-ICON-06, FR-ATT-01, NFR-REL-03, NFR-LOG-06
 - **Acceptance criteria:**
   - `src/dbus/statusNotifierItem.js` reads the SNI properties (Id, Title, Status, WindowId, IconName, IconPixmap, Overlay*, Attention*, ToolTip, ItemIsMenu, Menu, Category) and re-reads the affected ones on `NewTitle`, `NewIcon`, `NewAttentionIcon`, `NewOverlayIcon`, `NewToolTip`, `NewStatus`.
   - `src/core/statusNotifierState.js` (pure) normalizes them: status validation, pixmap selection by size, missing or malformed values tolerated with a WARN, one state object per item.
   - Property updates are logged at DEBUG only; nothing sensitive is logged.
   - Unit tests for normalization; D-Bus tests for property reads and signal-driven updates using T-007.
+- **ADRs:** none
+- **Commit:** `feat(dbus): SNI item properties (T-009)`
+- **Note:** signals arriving together are coalesced into one GetAll on idle; `NewStatus` is applied immediately from its argument; per-property `Get` is the fallback when GetAll fails. Tooltip text is kept in memory only and never logged.
 
 ### T-010: Process information
 

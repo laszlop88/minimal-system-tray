@@ -36,5 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   waits in line when another process owns the watcher name and picks up
   existing KDE-style items when it takes over (ADR 0010). Not yet enabled in
   the extension (T-012).
+- SNI item properties (T-009): each item's properties are read once and
+  followed through its `New*` signals (coalesced, `NewStatus` applied
+  immediately, per-property fallback); values are normalized with safe
+  defaults for missing or malformed data (invalid status, broken pixmaps,
+  wrong types), and consumers are told exactly which parts changed.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
