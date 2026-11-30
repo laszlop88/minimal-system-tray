@@ -52,9 +52,41 @@ Harness API: `test(name, fn)`, `assert.ok`, `assert.equal`,
 `assert.deepEqual`, `assert.rejects`. Output is one `ok` / `not ok` line per
 test, with the error and stack for failures; exit code 1 on any failure.
 
+Shared D-Bus helpers live in `tests/dbus/lib/dbus.js`: `sessionBus()`,
+`call()`, `getAllProperties()`, `nextSignal()` (with timeout),
+`nameHasOwner()`, `waitForNameVanished()`.
+
 Mock D-Bus services (SNI items, LauncherEntry senders, notifications) go in
 `tests/mocks/`. Owned test names use the `io.github.laszlop88.MinimalSystemTray.*`
-prefix.
+prefix, except where a protocol prescribes a name.
+
+### Mock SNI item
+
+`tests/mocks/statusNotifierItem.js` exports `MockStatusNotifierItem`. Each
+instance uses **its own bus connection**, so `stop()` makes its names vanish
+exactly like an exiting application.
+
+```js
+const item = new MockStatusNotifierItem({id: 'mock-chat', iconName: 'mail-unread'}).start();
+await item.register();               // 'service' (KDE: bus name) or 'path' (Ayatana)
+item.setStatus('NeedsAttention');    // emits NewStatus; also setIconName, setIconPixmap,
+                                     // setAttentionIconName, setOverlayIconName, setTitle, setToolTip
+item.calls;                          // [{method: 'Activate', args: [x, y], sender}]
+item.stop();
+```
+
+Options: any SNI property in camelCase, `busName` (default
+`org.kde.StatusNotifierItem-<pid>-<n>`; `null` for unique name only),
+`objectPath`, `failActivate` (Activate replies `UnknownMethod`).
+`solidPixmap(size)` builds a valid ARGB32 pixmap.
+
+Standalone, for a nested shell or manual checks:
+
+```bash
+gjs -m tests/mocks/sni-item.js --id demo --icon mail-unread [--register service|path|none] [--fail-activate]
+# stdin commands: status NeedsAttention | icon <name> | title <text> |
+#                 attention <name> | overlay <name> | calls | quit
+```
 
 ## Integration tests
 

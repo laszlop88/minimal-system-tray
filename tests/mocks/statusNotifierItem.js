@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Scriptable mock StatusNotifierItem for D-Bus and integration tests (T-007).
+//
+// Exports org.kde.StatusNotifierItem on its own bus connection, so stopping it
+// makes its unique name vanish exactly like an exiting application. Property
+// setters emit the matching New* signals; method calls are recorded and
+// Activate() can be made to fail.
+//
+//     const item = new MockStatusNotifierItem({id: 'mock-chat', iconName: 'mail-unread'});
+//     item.start();
+//     item.register();                 // with org.kde.StatusNotifierWatcher
+//     item.setStatus('NeedsAttention');
+//     item.calls;                      // [{method: 'Activate', args: [x, y]}, ...]
+//     item.stop();
+
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+export const SNI_INTERFACE = 'org.kde.StatusNotifierItem';
+export const WATCHER_NAME = 'org.kde.StatusNotifierWatcher';
+export const WATCHER_PATH = '/StatusNotifierWatcher';
+export const DEFAULT_ITEM_PATH = '/StatusNotifierItem';
+
+export const SNI_XML = `
+<node>
+  <interface name="org.kde.StatusNotifierItem">
+    <property name="Category" type="s" access="read"/>
+    <property name="Id" type="s" access="read"/>
+    <property name="Title" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="WindowId" type="i" access="read"/>
+    <property name="IconThemePath" type="s" access="read"/>
+    <property name="IconName" type="s" access="read"/>
+    <property name="IconPixmap" type="a(iiay)" access="read"/>
+    <property name="OverlayIconName" type="s" access="read"/>
+    <property name="OverlayIconPixmap" type="a(iiay)" access="read"/>
+    <property name="AttentionIconName" type="s" access="read"/>
+    <property name="AttentionIconPixmap" type="a(iiay)" access="read"/>
+    <property name="AttentionMovieName" type="s" access="read"/>
+    <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+    <property name="ItemIsMenu" type="b" access="read"/>
+    <property name="Menu" type="o" access="read"/>
+    <method name="ContextMenu"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+    <method name="Activate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+    <method name="SecondaryActivate"><arg name="x" type="i" direction="in"/><arg name="y" type="i" direction="in"/></method>
+    <method name="Scroll"><arg name="delta" type="i" direction="in"/><arg name="orientation" type="s" direction="in"/></method>
+    <signal name="NewTitle"/>
+    <signal name="NewIcon"/>
+    <signal name="NewAttentionIcon"/>
+    <signal name="NewOverlayIcon"/>
+    <signal name="NewToolTip"/>
+    <signal name="NewIconThemePath"><arg name="icon_theme_path" type="s"/></signal>
+    <signal name="NewMenu"/>
+    <signal name="NewStatus"><arg name="status" type="s"/></signal>
+  </interface>
+</node>`;
+
+const DEFAULTS = Object.freeze({
+    category: 'ApplicationStatus',
+    id: 'mock-item',
+    title: 'Mock Item',
+    status: 'Active',
+    windowId: 0,
+    iconThemePath: '',
+    iconName: 'dialog-information',
+    iconPixmap: [],
+    overlayIconName: '',
+    overlayIconPixmap: [],
+    attentionIconName: '',
+    attentionIconPixmap: [],
+    attentionMovieName: '',
+    toolTip: ['', [], '', ''],
+    itemIsMenu: false,
+    menu: '/NO_DBUSMENU',
+});
+
+let nameCounter = 0;
+
+/**
+ * A solid-colour ARGB32 pixmap (network byte order), as SNI expects.
+ *
+ * @param {number} size width and height in pixels
+ * @param {number[]} argb [a, r, g, b] bytes
+ * @returns {Array} [width, height, Uint8Array]
+ */
+export function solidPixmap(size, argb = [255, 255, 0, 0]) {
+    const bytes = new Uint8Array(size * size * 4);
+    for (let i = 0; i < bytes.length; i += 4)
+        bytes.set(argb, i);
+    return [size, size, bytes];
+}
+
+function openPrivateConnection() {
+    const address = Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null);
+    return Gio.DBusConnection.new_for_address_sync(address,
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT |
+        Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        null, null);
+}
+
+function busCall(connection, method, params, replyType) {
+    return connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+        'org.freedesktop.DBus', method, params,
+        replyType ? new GLib.VariantType(replyType) : null,
+        Gio.DBusCallFlags.NONE, -1, null);
+}
+
+export class MockStatusNotifierItem {
+    /**
+     * @param {object} [options] initial property values (camelCase SNI names)
+     *   plus:
+     * @param {string|null} [options.busName] well-known name to own; default
+     *   KDE style `org.kde.StatusNotifierItem-<pid>-<n>`; null = unique name only
+     * @param {string} [options.objectPath] default `/StatusNotifierItem`
+     * @param {boolean} [options.failActivate] Activate() replies UnknownMethod
+     */
+    constructor(options = {}) {
+        const {busName, objectPath, failActivate, ...props} = options;
+        this.busName = busName === undefined
+            ? `org.kde.StatusNotifierItem-${new Gio.Credentials().get_unix_pid()}-${++nameCounter}`
+            : busName;
+        this.objectPath = objectPath ?? DEFAULT_ITEM_PATH;
+        this.failActivate = failActivate ?? false;
+        this.props = {...DEFAULTS, ...props};
+        this.calls = [];
+        this.connection = null;
+        this._exported = null;
+    }
+
+    /** @returns {string} the unique bus name of the mock's connection */
+    get uniqueName() {
+        return this.connection?.get_unique_name() ?? null;
+    }
+
+    /** Open a private connection, export the item and own its bus name. */
+    start() {
+        if (this.connection)
+            throw new Error('mock item already started');
+        this.connection = openPrivateConnection();
+        this._exported = Gio.DBusExportedObject.wrapJSObject(SNI_XML, this._makeImpl());
+        this._exported.export(this.connection, this.objectPath);
+
+        if (this.busName) {
+            const [reply] = busCall(this.connection, 'RequestName',
+                new GLib.Variant('(su)', [this.busName, 4 /* DO_NOT_QUEUE */]), '(u)').deepUnpack();
+            if (reply !== 1)
+                throw new Error(`could not own ${this.busName} (reply ${reply})`);
+        }
+        return this;
+    }
+
+    /**
+     * Register with the watcher.
+     *
+     * @param {'service'|'path'} form `service` sends the bus name (KDE
+     *   style); `path` sends the object path (Ayatana style)
+     * @returns {Promise<void>} resolves when the watcher replied
+     */
+    register(form = this.busName ? 'service' : 'path') {
+        const arg = form === 'service' ? this.busName ?? this.uniqueName : this.objectPath;
+        return new Promise((resolve, reject) => {
+            this.connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
+                'RegisterStatusNotifierItem', new GLib.Variant('(s)', [arg]),
+                null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
+                    try {
+                        conn.call_finish(res);
+                        resolve();
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+        });
+    }
+
+    /** Unexport, release the name and close the connection (= app exit). */
+    stop() {
+        if (!this.connection)
+            return;
+        this._exported?.unexport();
+        this._exported = null;
+        this.connection.close_sync(null);
+        this.connection = null;
+    }
+
+    // --- property setters emitting the matching signals ---------------------
+
+    setTitle(title) {
+        this.props.title = title;
+        this._emit('NewTitle');
+    }
+
+    setStatus(status) {
+        this.props.status = status;
+        this._emit('NewStatus', new GLib.Variant('(s)', [status]));
+    }
+
+    setIconName(name) {
+        this.props.iconName = name;
+        this._emit('NewIcon');
+    }
+
+    setIconPixmap(pixmaps) {
+        this.props.iconPixmap = pixmaps;
+        this._emit('NewIcon');
+    }
+
+    setAttentionIconName(name) {
+        this.props.attentionIconName = name;
+        this._emit('NewAttentionIcon');
+    }
+
+    setAttentionIconPixmap(pixmaps) {
+        this.props.attentionIconPixmap = pixmaps;
+        this._emit('NewAttentionIcon');
+    }
+
+    setOverlayIconName(name) {
+        this.props.overlayIconName = name;
+        this._emit('NewOverlayIcon');
+    }
+
+    setOverlayIconPixmap(pixmaps) {
+        this.props.overlayIconPixmap = pixmaps;
+        this._emit('NewOverlayIcon');
+    }
+
+    setToolTip(toolTip) {
+        this.props.toolTip = toolTip;
+        this._emit('NewToolTip');
+    }
+
+    // --- internals ---------------------------------------------------------------
+
+    _emit(signal, params = null) {
+        this._exported?.emit_signal(signal, params);
+    }
+
+    _record(method, params, invocation) {
+        this.calls.push({method, args: params, sender: invocation.get_sender()});
+    }
+
+    _makeImpl() {
+        const p = this.props;
+        const impl = {
+            get Category() { return p.category; },
+            get Id() { return p.id; },
+            get Title() { return p.title; },
+            get Status() { return p.status; },
+            get WindowId() { return p.windowId; },
+            get IconThemePath() { return p.iconThemePath; },
+            get IconName() { return p.iconName; },
+            get IconPixmap() { return p.iconPixmap; },
+            get OverlayIconName() { return p.overlayIconName; },
+            get OverlayIconPixmap() { return p.overlayIconPixmap; },
+            get AttentionIconName() { return p.attentionIconName; },
+            get AttentionIconPixmap() { return p.attentionIconPixmap; },
+            get AttentionMovieName() { return p.attentionMovieName; },
+            get ToolTip() { return p.toolTip; },
+            get ItemIsMenu() { return p.itemIsMenu; },
+            get Menu() { return p.menu; },
+
+            ActivateAsync: (params, invocation) => {
+                this._record('Activate', params, invocation);
+                if (this.failActivate) {
+                    invocation.return_dbus_error('org.freedesktop.DBus.Error.UnknownMethod',
+                        'Activate is not implemented by this item');
+                } else {
+                    invocation.return_value(null);
+                }
+            },
+            SecondaryActivateAsync: (params, invocation) => {
+                this._record('SecondaryActivate', params, invocation);
+                invocation.return_value(null);
+            },
+            ContextMenuAsync: (params, invocation) => {
+                this._record('ContextMenu', params, invocation);
+                invocation.return_value(null);
+            },
+            ScrollAsync: (params, invocation) => {
+                this._record('Scroll', params, invocation);
+                invocation.return_value(null);
+            },
+        };
+        return impl;
+    }
+}

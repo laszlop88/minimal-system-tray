@@ -26,5 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Headless integration smoke test (T-005): `make test-integration` runs
   GNOME Shell headless on a private bus with isolated XDG directories and
   in-memory settings, cycles enable/disable 3 times and checks the log.
+- Mock SNI item (T-007): scriptable `org.kde.StatusNotifierItem` for tests
+  (own bus connection, property setters emitting `New*` signals, recorded
+  method calls, optional `Activate()` failure, both registration forms), a
+  standalone CLI for manual testing, and shared D-Bus test helpers.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

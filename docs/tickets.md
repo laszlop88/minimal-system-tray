@@ -89,7 +89,7 @@ automated tests.
 
 ### T-007: Scriptable mock SNI item
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-TEST-03, NFR-TEST-05 (partial)
 - **Acceptance criteria:**
   - `tests/mocks/` gjs module/script that exports `org.kde.StatusNotifierItem` on a configurable bus name and object path and registers with the watcher (both service-name and object-path forms).
@@ -97,6 +97,8 @@ automated tests.
   - Records `Activate` / `SecondaryActivate` calls; can be configured to fail `Activate()` with `UnknownMethod`.
   - Can unregister by releasing its name or exiting; usable from D-Bus tests and runnable standalone.
   - Its own D-Bus test proves properties and signals are visible on the bus.
+- **ADRs:** none
+- **Commit:** `test(mocks): scriptable mock SNI item (T-007)`
 
 ### T-008: StatusNotifierWatcher service
 
