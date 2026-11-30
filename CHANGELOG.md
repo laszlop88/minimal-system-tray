@@ -58,5 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panel placement (T-013, ADR 0011): the tray container is inserted into the
   top panel directly before Quick Settings and removed on disable; if Quick
   Settings is missing it is appended to the right side with a warning.
+- Icon rendering (T-014, ADR 0012): `TrayIcon` draws an item's icon with
+  native St widgets at the theme's panel icon size: `IconName` through the
+  item's `IconThemePath` then the icon theme, otherwise `IconPixmap`
+  (ARGB32 converted to RGBA, size chosen for HiDPI and fractional scaling,
+  uploaded to an `St.ImageContent` outside the shared texture cache),
+  overlay icons in the corner, and an `image-missing` fallback. It redraws only
+  when the source, size or scale changes. Not yet shown in the panel (T-015).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

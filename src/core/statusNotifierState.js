@@ -169,20 +169,25 @@ export function normalizeProperties(raw) {
     return {state, problems};
 }
 
-function pixmapsEqual(a, b) {
-    if (a.length !== b.length)
+/**
+ * @param {object} p normalized pixmap
+ * @param {object} q normalized pixmap
+ * @returns {boolean} whether both have the same size and pixels
+ */
+export function pixmapEqual(p, q) {
+    if (p === q)
+        return true;
+    if (p.width !== q.width || p.height !== q.height || p.data.length !== q.data.length)
         return false;
-    for (let i = 0; i < a.length; i++) {
-        const p = a[i];
-        const q = b[i];
-        if (p.width !== q.width || p.height !== q.height || p.data.length !== q.data.length)
+    for (let j = 0; j < p.data.length; j++) {
+        if (p.data[j] !== q.data[j])
             return false;
-        for (let j = 0; j < p.data.length; j++) {
-            if (p.data[j] !== q.data[j])
-                return false;
-        }
     }
     return true;
+}
+
+function pixmapsEqual(a, b) {
+    return a.length === b.length && a.every((p, i) => pixmapEqual(p, b[i]));
 }
 
 function iconEqual(a, b) {

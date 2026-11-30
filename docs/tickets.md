@@ -192,7 +192,7 @@ application forward, including when its window is on another workspace.
 
 ### T-014: Icon rendering
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-01 … FR-ICON-05, FR-ICON-07, FR-ICON-08, FR-ICON-09, NFR-PERF-02
 - **Acceptance criteria:**
   - `src/ui/trayIcon.js` renders an entry's icon with native widgets (`St.Icon` / `St.Bin`) at the standard panel icon size, using standard panel styling, preserving aspect ratio, vertically centered, without extra backgrounds or borders.
@@ -200,6 +200,9 @@ application forward, including when its window is on another workspace.
   - Pure core helpers (unit-tested): ARGB32 (network byte order) → RGBA conversion, and choosing the physical pixmap size from logical size × scale factor (HiDPI and fractional scaling).
   - Overlay icons are drawn when provided; a missing or broken icon shows a generic fallback icon, never an empty slot.
   - Decoding happens only when the icon actually changed.
+- **ADRs:** [0012](adr/0012-icon-rendering-st-icon-and-image-content.md)
+- **Commit:** `feat(ui): icon rendering (T-014)`
+- **Note:** an item's `IconThemePath` is searched before the default theme (the application's icon wins, FR-ICON-07); an absolute `IconName` is used as a file. The widget is not rendered before its first `setIcons()`. Verified once in the headless GNOME Shell 51 with temporary wiring: themed + overlay, pixmap + pixmap overlay, theme-path file and fallback all render at 16 px, scale 1. `TrayIcon` takes a shared default `St.IconTheme`, created by the T-015 binding.
 
 ### T-015: Binding tray entries to icons
 

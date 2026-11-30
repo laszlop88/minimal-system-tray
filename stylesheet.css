@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
 /* Tray container, inserted before Quick Settings (ADR 0011).
- * Icon and badge styles follow in T-014 and T-016. */
+ * Badge styles follow in T-016. */
 .minimal-system-tray {
     spacing: 0;
 }
+
+/* Icons (.minimal-system-tray-icon, ADR 0012) deliberately get no rules:
+ * size, padding and hover come from the shell theme's
+ * `#panel .panel-button .system-status-icon`, so they look like every other
+ * panel status icon (FR-ICON-08). */
