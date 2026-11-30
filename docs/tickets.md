@@ -25,7 +25,7 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 
 ### T-002: Central logger
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-LOG-01 … NFR-LOG-10, NFR-PRIV-04, NFR-ARCH-02
 - **Acceptance criteria:**
   - `createLogger(category)` with DEBUG/INFO/WARN/ERROR, the `[minimal-system-tray]` prefix and the fixed category list (unknown categories flagged).
@@ -33,6 +33,8 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
   - DEBUG messages are not formatted when DEBUG is off (lazy message functions or equivalent).
   - Output goes through a pluggable sink; the default sink writes to the journal via `console`; a sink failure never throws to the caller.
   - Unit tests cover levels, filtering, prefixing, error formatting and sink failure.
+- **ADRs:** none (no alternatives with lasting consequences; API documented in `logger.js` and `CLAUDE.md`)
+- **Commit:** `feat(logger): central logger (T-002)`
 
 ### T-003: DEBUG logging configuration
 
@@ -40,6 +42,7 @@ Requirement IDs refer to [functional.md](requirements/functional.md) and
 - **Covers:** NFR-LOG-03
 - **Acceptance criteria:**
   - ADR choosing the mechanism (GSettings key with schema vs environment variable vs other).
+  - Wire the chosen source to `setLevel()` in `logger.js` (already implemented and tested in T-002).
   - DEBUG can be turned on and off without reinstalling; INFO is the default.
   - If a schema is added: `schemas/` is in `RUNTIME_FILES`, packaging and README install steps are updated, and install/pack still work.
   - Tests for the level-selection logic.

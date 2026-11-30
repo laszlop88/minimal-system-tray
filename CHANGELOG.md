@@ -15,5 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Development tooling: Makefile (`lint`, `test`, `test-dbus`, `check`,
   `install`, `uninstall`, `pack`, `nested`), ESLint with a pure-core import
   rule, Node unit tests, gjs D-Bus tests on a private bus.
+- Central logger (T-002): four levels (INFO default), fixed categories and
+  `[minimal-system-tray]` prefix, lazy DEBUG evaluation, structured error
+  reports for JS exceptions, GLib/Gio errors (domain, code) and remote D-Bus
+  errors, redaction of sensitive context keys, pluggable sinks that never
+  throw to callers.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

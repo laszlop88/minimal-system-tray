@@ -54,8 +54,16 @@ The source of truth for behaviour is `docs/requirements/functional.md` and
 - Categories: Extension, TrayManager, PanelPlacement, AppActivation,
   AppIdentity, SNIWatcher, SNIItem, LauncherEntry, NotificationManager,
   NotificationCounter, TrayIcon.
-- High-frequency protocol events go to DEBUG. Caught errors are logged with
-  context (operation, app ID, bus name, object path, PID); never swallow them.
+- API: `const log = createLogger('SNIItem'); log.warn('Activate() failed',
+  {operation: 'activate', appId, busName, objectPath, pid, error: e});`
+  Context is a flat object; `error` gets a structured description.
+- High-frequency protocol events go to DEBUG, with lazy arguments:
+  ``log.debug(() => `props ${JSON.stringify(p)}`)``. Never format eagerly.
+- Context keys `body`, `summary`, `title`, `sender`, `senderName`, `preview`,
+  `message`, `text`, `cmdline`, `commandLine`, `argv` are always redacted. Use
+  specific non-sensitive names (e.g. `sniId`) for values you need to see, and
+  never put notification content under any key.
+- Caught errors are always logged with context; never swallow them.
 
 ## Step loop (ADR 0009)
 

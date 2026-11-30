@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Extension lifecycle entry point.
+// Extension lifecycle entry point and composition root (ADR 0006).
 //
-// Skeleton only: enable/disable are wired to the logger. The resource-tracking
-// lifecycle is ticket T-004; tray functionality arrives in later phases.
+// Skeleton: wires the logger. The resource-tracking lifecycle is ticket T-004;
+// tray functionality arrives in later phases.
+
+import GLib from 'gi://GLib';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {createLogger} from './logger.js';
-
-const log = createLogger('Extension');
+import {configureLogging, createLogger, resetLogging} from './logger.js';
 
 export default class MinimalSystemTrayExtension extends Extension {
     enable() {
-        log.info(`enabled (version ${this.metadata['version-name'] ?? 'unknown'})`);
+        configureLogging({resolveErrorDomain: quark => GLib.quark_to_string(quark)});
+        this._log = createLogger('Extension');
+        this._log.info('enabled', {version: this.metadata['version-name'] ?? 'unknown'});
     }
 
     disable() {
-        log.info('disabled');
+        this._log?.info('disabled');
+        this._log = null;
+        resetLogging();
     }
 }
