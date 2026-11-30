@@ -64,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (ARGB32 converted to RGBA, size chosen for HiDPI and fractional scaling,
   uploaded to an `St.ImageContent` outside the shared texture cache),
   overlay icons in the corner, and an `image-missing` fallback. It redraws only
-  when the source, size or scale changes. Not yet shown in the panel (T-015).
+  when the source, size or scale changes.
+- Tray icons in the panel (T-015): every tray entry, `Passive` ones included,
+  gets exactly one icon in the tray container, in registration order. Only
+  icon-related changes redraw it; icons are removed when their application
+  exits and all are destroyed on disable. The integration test checks the
+  mock item's icon across exit and disable/enable.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

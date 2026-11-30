@@ -206,13 +206,16 @@ application forward, including when its window is on another workspace.
 
 ### T-015: Binding tray entries to icons
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-01, FR-ICON-06, FR-DISC-06, FR-LIFE-02, FR-LIFE-03
 - **Acceptance criteria:**
   - Each TrayManager entry gets exactly one icon in the container; `Passive` items are shown too.
   - Updates touch only what changed (driven by `changedKeys`); icon order is stable (registration order).
   - Icons are removed when their application exits, and all icons are destroyed on disable; repeated enable/disable leaves no actors behind.
   - The integration test asserts the mock item's icon appears and disappears (via log lines or an actor count).
+- **ADRs:** none (rendering per [0012](adr/0012-icon-rendering-st-icon-and-image-content.md))
+- **Commit:** `feat(ui): one panel icon per tray entry (T-015)`
+- **Note:** the binding logic is the pure `src/core/trayIconBinder.js` (unit-tested with a fake view); icons are inserted at their registration-order index even when identity resolution finishes out of order. On disable the watcher is released first, so icons leave through the normal removal path and the final destroy finds none (`count=0`). Integration: icon shown, removed and shown again across disable/enable with the item still running, removed on exit.
 
 ### T-016: Attention indicator
 

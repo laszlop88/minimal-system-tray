@@ -110,13 +110,31 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     mock_pid=$!
     exec 3>"$fifo"
     wait_log "[TrayManager] INFO tray item added" "mock item discovery"
-    echo "discovery: mock item added"
+    wait_log "[TrayIcon] INFO tray icon shown" "mock item icon"
+    echo "discovery: mock item added, icon shown"
+
+    # Disable with the icon present, then enable again: the icon is removed
+    # (the watcher goes first, so removal flows through the manager), and the
+    # still-running item is picked up again exactly once (FR-LIFE-03).
+    gnome-extensions disable "$UUID"
+    wait_state '^(INACTIVE|DISABLED)$' "re-enable: disable"
+    wait_log "[TrayIcon] INFO tray icon removed" "icon removed on disable"
+    gnome-extensions enable "$UUID"
+    wait_state '^(ACTIVE|ENABLED)$' "re-enable: enable"
+    for _ in $(seq $((STATE_TIMEOUT * 10))); do
+        [[ "$(grep -cF "[TrayIcon] INFO tray icon shown" "$log")" -ge 2 ]] && break
+        sleep 0.1
+    done
+    [[ "$(grep -cF "[TrayIcon] INFO tray icon shown" "$log")" -eq 2 ]] ||
+        fail "re-enable: the running item's icon was not shown again"
+    echo "re-enable: icon removed on disable and shown again after enable"
 
     echo quit >&3
     exec 3>&-
     wait "$mock_pid" 2>/dev/null || true
     wait_log "[TrayManager] INFO tray item removed" "mock item removal"
-    echo "discovery: mock item removed after exit"
+    wait_log "[TrayIcon] INFO tray icon removed" "mock item icon removal"
+    echo "discovery: mock item and its icon removed after exit"
 
     gnome-extensions disable "$UUID"
     wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
@@ -180,7 +198,7 @@ elapsed=$(( $(date +%s) - started ))
 
 # Assertions on the shell log.
 problems=()
-expected=$((CYCLES + 1)) # enable/disable cycles + the discovery run
+expected=$((CYCLES + 2)) # enable/disable cycles + the discovery run (disabled once mid-way)
 enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$LOG" || true)
 disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$LOG" || true)
 [[ "$enabled" -eq "$expected" ]] || problems+=("expected $expected 'enabled' log lines, found $enabled")
@@ -202,6 +220,22 @@ done <<<"$placed"
 removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" "$LOG" || true)
 [[ "$removed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container removed' lines, found $removed_count")
+
+# Icons (T-015): the mock item's icon is shown once per enable it is present
+# in (twice), always alone at index 0, and removed twice (disable, then exit);
+# no icon is left for the final destroy of any disable.
+shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$LOG" || true)
+[[ "$(grep -c . <<<"$shown" || true)" -eq 2 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 2 ]] ||
+    problems+=("expected two 'tray icon shown' lines at index 0, found: ${shown:-none}")
+removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$LOG" || true)
+[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 2 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 2 ]] ||
+    problems+=("expected two 'tray icon removed' lines leaving 0 icons, found: ${removed_icons:-none}")
+destroyed=$(grep -F "$PREFIX [TrayIcon] INFO tray icons destroyed" "$LOG" || true)
+destroyed_count=$(grep -c . <<<"$destroyed" || true)
+[[ -n "$destroyed" && "$destroyed_count" -eq "$expected" ]] ||
+    problems+=("expected $expected 'tray icons destroyed' lines, found ${destroyed_count:-0}")
+[[ "$(grep -cF "count=0" <<<"$destroyed" || true)" -eq "$expected" ]] ||
+    problems+=("icons left over at disable: $(tr '\n' ';' <<<"$destroyed")")
 
 added=$(grep -F "$PREFIX [TrayManager] INFO tray item added" "$LOG" | head -n1 || true)
 if [[ -z "$added" ]]; then
@@ -231,7 +265,8 @@ if [[ "$status" -ne 0 || ${#problems[@]} -gt 0 ]]; then
 fi
 
 echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
-echo "Quick Settings and removed each time, mock item discovered, resolved and removed, no errors."
+echo "Quick Settings and removed each time, mock item discovered, resolved, shown as an icon"
+echo "and removed, all icons destroyed on every disable, no errors."
 echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

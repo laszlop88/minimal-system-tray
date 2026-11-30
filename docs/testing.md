@@ -110,15 +110,20 @@ It then enables and disables the extension `CYCLES` times (default 3) with
 `gnome-extensions`, waiting for the `ACTIVE` / `INACTIVE` state each time and
 failing immediately on `ERROR`. Next it runs a **discovery** pass: enable,
 start the mock SNI app (`tests/mocks/sni-item.js --id org.example.MockTray`),
-wait for `tray item added`, make the mock exit, wait for `tray item removed`,
-disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
+wait for `tray item added` and `tray icon shown`, disable and enable again
+while the mock keeps running (its icon is removed, then shown again exactly
+once), make the mock exit, wait for `tray item removed` and
+`tray icon removed`, disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
 Afterwards it checks the shell log:
 
-- one `enabled` and one `disabling` line per cycle plus the discovery pass,
+- one `enabled` and one `disabling` line per cycle plus the two enables of the
+  discovery pass,
 - the tray container was placed directly before Quick Settings on every enable
   (`index + 1 == quickSettingsIndex`) and removed on every disable,
 - the mock item was added and its application identity resolved,
+- its icon was shown twice, alone at index 0, and removed twice leaving no
+  icons; every disable reports `tray icons destroyed (count=0)`,
 - no `[minimal-system-tray] [...] ERROR` lines,
 - no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.
 
