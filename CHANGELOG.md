@@ -30,5 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (own bus connection, property setters emitting `New*` signals, recorded
   method calls, optional `Activate()` failure, both registration forms), a
   standalone CLI for manual testing, and shared D-Bus test helpers.
+- StatusNotifierWatcher service (T-008): accepts registration by bus name,
+  object path or `busname/path`; rejects malformed or ownerless
+  registrations; removes items when their owner exits; no duplicates;
+  waits in line when another process owns the watcher name and picks up
+  existing KDE-style items when it takes over (ADR 0010). Not yet enabled in
+  the extension (T-012).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

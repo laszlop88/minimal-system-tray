@@ -53,8 +53,13 @@ Harness API: `test(name, fn)`, `assert.ok`, `assert.equal`,
 test, with the error and stack for failures; exit code 1 on any failure.
 
 Shared D-Bus helpers live in `tests/dbus/lib/dbus.js`: `sessionBus()`,
-`call()`, `getAllProperties()`, `nextSignal()` (with timeout),
-`nameHasOwner()`, `waitForNameVanished()`.
+`call()`, `getAllProperties()`, `nextSignal()`, `nameHasOwner()`,
+`waitForNameVanished()`, `waitUntil()` and `captureLogger()`.
+
+Always `await nextSignal(...)` **before** triggering the signal: subscribing
+installs a match rule asynchronously, and the helper does a bus round trip so
+the rule is guaranteed to be active. Forgetting this gives rare, load-dependent
+failures. Use `waitUntil()` instead of fixed sleeps.
 
 Mock D-Bus services (SNI items, LauncherEntry senders, notifications) go in
 `tests/mocks/`. Owned test names use the `io.github.laszlop88.MinimalSystemTray.*`

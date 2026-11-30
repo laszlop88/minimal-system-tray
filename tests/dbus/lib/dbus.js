@@ -52,12 +52,25 @@ export async function getAllProperties(connection, name, path, iface) {
 }
 
 /**
- * Resolve with the parameters of the next matching signal, or reject after
- * `timeout` ms.
+ * Subscribe to the next matching signal.
  *
- * @returns {{promise: Promise<Array>, cancel: Function}} pending signal
+ * Await this before triggering the signal: signal_subscribe() sends its
+ * AddMatch rule asynchronously, so this helper does one round trip to the bus
+ * (which processes messages in order) to guarantee the rule is installed.
+ *
+ * @returns {Promise<{promise: Promise<Array>, cancel: Function}>} the pending
+ *   signal; `promise` resolves with its parameters or rejects after `timeout` ms
  */
-export function nextSignal(connection, {sender = null, iface = null, member = null, path = null, timeout = 2000}) {
+export async function nextSignal(connection, {sender = null, iface = null, member = null, path = null, timeout = 2000}) {
+    const pending = subscribeOnce(connection, {sender, iface, member, path, timeout});
+    await call(connection, {
+        name: 'org.freedesktop.DBus', path: '/org/freedesktop/DBus',
+        iface: 'org.freedesktop.DBus', method: 'GetId', replyType: '(s)',
+    });
+    return pending;
+}
+
+function subscribeOnce(connection, {sender, iface, member, path, timeout}) {
     let id = 0;
     let timer = 0;
     const cleanup = () => {
@@ -106,4 +119,44 @@ export async function waitForNameVanished(connection, name, timeout = 2000) {
             return GLib.SOURCE_REMOVE;
         }));
     }
+}
+
+/**
+ * Poll `predicate` (sync or async) until it is truthy, or reject after
+ * `timeout` ms.
+ */
+export async function waitUntil(predicate, {timeout = 2000, interval = 20, what = 'condition'} = {}) {
+    const deadline = GLib.get_monotonic_time() + timeout * 1000;
+    for (;;) {
+        if (await predicate())
+            return;
+        if (GLib.get_monotonic_time() > deadline)
+            throw new Error(`timed out waiting for ${what}`);
+        await new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, interval, () => {
+            r();
+            return GLib.SOURCE_REMOVE;
+        }));
+    }
+}
+
+/**
+ * A logger with the createLogger() interface that records instead of printing.
+ *
+ * @returns {object} logger with a `records` array
+ */
+export function captureLogger() {
+    const records = [];
+    const make = level => (message, context) => records.push({
+        level,
+        message: typeof message === 'function' ? message() : message,
+        context: typeof context === 'function' ? context() : context,
+    });
+    return {
+        records,
+        debug: make('debug'),
+        info: make('info'),
+        warn: make('warn'),
+        error: make('error'),
+        isDebugEnabled: () => true,
+    };
 }

@@ -102,7 +102,7 @@ automated tests.
 
 ### T-008: StatusNotifierWatcher service
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-DISC-01 … FR-DISC-07, NFR-REL-01, NFR-REL-05
 - **Acceptance criteria:**
   - Name ownership per [ADR 0010](adr/0010-watcher-ownership-wait-in-line.md): owned with no replace flags; while queued, no indicators and one WARN; on acquisition, export, emit `StatusNotifierHostRegistered` and scan for `org.kde.StatusNotifierItem-*` names; on loss, drop all items and wait again.
@@ -110,6 +110,9 @@ automated tests.
   - Registration bookkeeping lives in a pure core registry: no duplicates, removal when the owner's bus name vanishes, clean re-registration after a restart.
   - All bus names, watches and exported objects are released through the `CleanupTracker`.
   - D-Bus tests (using T-007): single and multiple items, duplicate registration, unregister by name loss, restart, malformed registration arguments, name already owned by another process (queued, then acquired when it exits), pickup of pre-existing `org.kde.StatusNotifierItem-*` items.
+- **ADRs:** [0010](adr/0010-watcher-ownership-wait-in-line.md)
+- **Commit:** `feat(dbus): StatusNotifierWatcher service (T-008)`
+- **Note:** the watcher object is exported before the name is requested (so re-registering applications never hit a missing object) and refuses registrations while not the owner. Not wired into `extension.js` yet (T-012).
 
 ### T-009: SNI item properties
 

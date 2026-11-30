@@ -90,7 +90,7 @@ test('setters update properties and emit the matching signals', () => withItem({
         ['NewTitle', () => item.setTitle('Renamed'), 'Title', 'Renamed'],
     ];
     for (const [signal, change, prop, expected] of cases) {
-        const pending = nextSignal(bus, {sender: item.busName, iface: SNI_INTERFACE, member: signal});
+        const pending = await nextSignal(bus, {sender: item.busName, iface: SNI_INTERFACE, member: signal});
         change();
         const params = await pending.promise;
         if (signal === 'NewStatus')
