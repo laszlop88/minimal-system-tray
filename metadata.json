@@ -1,0 +1,8 @@
+{
+    "uuid": "minimal-system-tray@laszlop88.github.io",
+    "name": "Minimal System Tray",
+    "description": "A small, native system tray for the GNOME top panel. Shows StatusNotifierItem indicators, raises applications on click, and displays attention and unread badges.",
+    "shell-version": ["51"],
+    "url": "https://github.com/laszlop88/minimal-system-tray",
+    "version-name": "0.1.0"
+}

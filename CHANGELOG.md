@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Project infrastructure (T-001): extension skeleton for GNOME Shell 51
+  (Wayland), functional and non-functional requirements, ADRs 0001–0009,
+  ticket file, README with manual installation, development and testing docs.
+- Development tooling: Makefile (`lint`, `test`, `test-dbus`, `check`,
+  `install`, `uninstall`, `pack`, `nested`), ESLint with a pure-core import
+  rule, Node unit tests, gjs D-Bus tests on a private bus.
+- Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
+  runs `make check`, and `/new-adr` and `/next-step` skills.

@@ -1,0 +1,25 @@
+# Source product requirements: local input only, never committed.
+# The committed source of truth is docs/requirements/.
+definition.md
+
+# Build output
+/build/
+*.shell-extension.zip
+schemas/gschemas.compiled
+
+# Dev dependencies
+/node_modules/
+
+# Coverage / test output
+/coverage/
+/tests/integration/output/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

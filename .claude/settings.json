@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make lint)",
+      "Bash(make test)",
+      "Bash(make test-dbus)",
+      "Bash(make check)",
+      "Bash(make pack)",
+      "Bash(make stage)",
+      "Bash(make clean)",
+      "Bash(make help)",
+      "Bash(npm test)",
+      "Bash(npm run *)",
+      "Bash(npx eslint *)",
+      "Bash(node --test *)",
+      "Bash(gjs *)",
+      "Bash(dbus-run-session *)",
+      "Bash(GIO_USE_VFS=local dbus-run-session *)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ],
+    "ask": [
+      "Bash(make install)",
+      "Bash(make uninstall)",
+      "Bash(make nested)",
+      "Bash(make test-integration)",
+      "Bash(npm install *)",
+      "Bash(npm install)",
+      "Bash(gnome-extensions *)",
+      "Bash(git push *)",
+      "Bash(git push)"
+    ],
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(git commit --no-verify *)",
+      "Bash(git commit -n *)",
+      "Bash(rm -rf ~*)",
+      "Bash(rm -rf /*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-commit-check.sh",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}
