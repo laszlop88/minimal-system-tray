@@ -132,6 +132,9 @@ lines. Variables: `CYCLES`, `STARTUP_TIMEOUT` (default 30 s), e.g.
 ## Fixtures and privacy
 
 Fake `/proc` trees and captured D-Bus data live in `tests/fixtures/`.
+`tests/fixtures/proc/` is a synthetic process tree (host, Flatpak, Snap,
+helper-process and unresolvable cases); its README lists what each PID
+represents. Pass it as `procRoot` to `ProcessInfo`.
 Never commit real notification content, sender names, `dbus-monitor`
 captures of real traffic, or real process command lines.
 

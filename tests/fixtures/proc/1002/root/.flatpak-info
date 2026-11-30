@@ -1,0 +1,6 @@
+[Application]
+name=org.example.Chat
+runtime=runtime/org.example.Platform/x86_64/1
+
+[Instance]
+instance-id=123456

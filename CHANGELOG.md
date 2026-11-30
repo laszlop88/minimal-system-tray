@@ -41,5 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   immediately, per-property fallback); values are normalized with safe
   defaults for missing or malformed data (invalid status, broken pixmaps,
   wrong types), and consumers are told exactly which parts changed.
+- Process information (T-010): bus name → PID, and reading the application
+  unit from `/proc/<pid>/cgroup` (GNOME, Flatpak, Snap, D-Bus activated;
+  escaped IDs), parent PIDs from `/proc/<pid>/stat`, and Flatpak IDs from
+  `.flatpak-info`. Never reads command lines; exited processes yield nothing
+  instead of errors.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

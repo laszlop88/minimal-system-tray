@@ -129,13 +129,16 @@ automated tests.
 
 ### T-010: Process information
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ID-01, FR-ID-02, NFR-PERF-03, NFR-PRIV-05, NFR-REL-04
 - **Acceptance criteria:**
   - `src/system/processInfo.js`: bus name → PID (`GetConnectionUnixProcessID`), and reading `/proc/<pid>/cgroup`, `/proc/<pid>/stat` and `/proc/<pid>/root/.flatpak-info`, with an injectable `/proc` root.
   - Pure parsers in `src/core` for cgroup scopes (`app-flatpak-*`, `app-gnome-*`, `snap.*`), stat ppid (including process names with spaces and parentheses) and `.flatpak-info`, with unit tests.
   - Processes that exit mid-read are handled without throwing.
   - Command lines are never read or logged.
+- **ADRs:** none
+- **Commit:** `feat(system): process information for identity resolution (T-010)`
+- **Note:** unit names follow the systemd XDG scheme (`app[-launcher]-<id>-<random>.scope`, `…@<random>.service`, `snap.<name>.<app>…`), with `\x2d` unescaping. Verified once against a real running Flatpak. Fake `/proc` tree: `tests/fixtures/proc/` (see its README).
 
 ### T-011: Application identity resolution
 
