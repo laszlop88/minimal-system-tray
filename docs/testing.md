@@ -108,9 +108,15 @@ extension and starts a headless GNOME Shell (`--headless --wayland --no-x11
 
 It then enables and disables the extension `CYCLES` times (default 3) with
 `gnome-extensions`, waiting for the `ACTIVE` / `INACTIVE` state each time and
-failing immediately on `ERROR`. Afterwards it checks the shell log:
+failing immediately on `ERROR`. Next it runs a **discovery** pass: enable,
+start the mock SNI app (`tests/mocks/sni-item.js --id org.example.MockTray`),
+wait for `tray item added`, make the mock exit, wait for `tray item removed`,
+disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
+the identity resolver match the item through the real `Shell.AppSystem`.
+Afterwards it checks the shell log:
 
-- exactly one `enabled` and one `disabling` line from the extension per cycle,
+- one `enabled` and one `disabling` line per cycle plus the discovery pass,
+- the mock item was added and its application identity resolved,
 - no `[minimal-system-tray] [...] ERROR` lines,
 - no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.
 
@@ -123,6 +129,7 @@ Output (git-ignored, kept after the run):
 | File | Content |
 |---|---|
 | `tests/integration/output/shell.log` | GNOME Shell output, including all extension log lines |
+| `tests/integration/output/mock-item.log` | output of the mock SNI app |
 | `tests/integration/output/session.log` | private bus daemon and services it activated (portals etc.); noise, useful only when the shell fails to start |
 
 On failure the script lists the failed assertions and the extension's log

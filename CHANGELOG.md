@@ -51,5 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.flatpak-info` and a bounded parent-process walk, falling back to the
   item's `Id`/`Title`; results are cached per bus name and the successful
   step is logged.
+- Tray manager wiring (T-012): enabling the extension now starts the
+  StatusNotifierWatcher; every registered item is read, resolved to its
+  application through GNOME Shell's window tracker and app system, and kept
+  as a tray entry until it exits. No icons are drawn yet (phase 3).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

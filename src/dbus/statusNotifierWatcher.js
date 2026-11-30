@@ -177,7 +177,7 @@ export class StatusNotifierWatcher {
             if (!(error instanceof InvalidRegistrationError))
                 throw error;
             this._log.warn('rejected malformed registration', {
-                operation: 'register', sender, error,
+                operation: 'register', caller: sender, error,
             });
             invocation.return_dbus_error('org.freedesktop.DBus.Error.InvalidArgs', error.message);
             return;
@@ -198,7 +198,7 @@ export class StatusNotifierWatcher {
                 }
                 if (!owned) {
                     this._log.warn('rejected registration for a name without owner', {
-                        operation: 'register', sender, busName: item.busName,
+                        operation: 'register', caller: sender, busName: item.busName,
                     });
                     invocation.return_dbus_error('org.freedesktop.DBus.Error.InvalidArgs',
                         `${item.busName} has no owner`);
@@ -218,7 +218,7 @@ export class StatusNotifierWatcher {
         }
         this._watchBusName(item.busName);
         this._log.info('item registered', {
-            itemId: item.id, busName: item.busName, objectPath: item.objectPath, source, sender,
+            itemId: item.id, busName: item.busName, objectPath: item.objectPath, source, caller: sender,
         });
         this._exported?.emit_signal('StatusNotifierItemRegistered',
             new GLib.Variant('(s)', [item.id]));

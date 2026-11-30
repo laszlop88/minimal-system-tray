@@ -11,8 +11,9 @@
 #
 # Usage: tools/run-integration.sh <staged-extension-dir>
 # Env:   CYCLES (default 3), STARTUP_TIMEOUT (default 30 s)
-# Output: tests/integration/output/shell.log    GNOME Shell output
-#         tests/integration/output/session.log  private bus + activated services
+# Output: tests/integration/output/shell.log     GNOME Shell output
+#         tests/integration/output/session.log   private bus + activated services
+#         tests/integration/output/mock-item.log mock SNI application output
 
 set -euo pipefail
 
@@ -88,6 +89,38 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
         echo "cycle $cycle: enable/disable ok"
     done
 
+    wait_log() { # wait_log <fixed-string> <what>
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            grep -qF -- "$1" "$log" && return 0
+            sleep 0.1
+        done
+        fail "$2: log line not found: $1"
+    }
+
+    # Discovery: a mock SNI application registers with the extension's
+    # watcher, is resolved to the fake desktop file, then exits (T-012).
+    gnome-extensions enable "$UUID"
+    wait_state '^(ACTIVE|ENABLED)$' "discovery enable"
+    wait_log "[SNIWatcher] INFO watcher name acquired" "watcher"
+
+    fifo=$MST_WORK/mock.fifo
+    mkfifo "$fifo"
+    gjs -m "$MST_REPO/tests/mocks/sni-item.js" --id "$MOCK_APP_ID" --icon dialog-information \
+        <"$fifo" >"$MST_MOCK_LOG" 2>&1 &
+    mock_pid=$!
+    exec 3>"$fifo"
+    wait_log "[TrayManager] INFO tray item added" "mock item discovery"
+    echo "discovery: mock item added"
+
+    echo quit >&3
+    exec 3>&-
+    wait "$mock_pid" 2>/dev/null || true
+    wait_log "[TrayManager] INFO tray item removed" "mock item removal"
+    echo "discovery: mock item removed after exit"
+
+    gnome-extensions disable "$UUID"
+    wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
+
     stop_shell
     exit 0
 fi
@@ -102,6 +135,8 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 OUT_DIR=$REPO/tests/integration/output
 LOG=$OUT_DIR/shell.log
 SESSION_LOG=$OUT_DIR/session.log # private bus daemon and activated services
+MOCK_LOG=$OUT_DIR/mock-item.log
+MOCK_APP_ID=org.example.MockTray
 mkdir -p "$OUT_DIR"
 : >"$LOG"
 
@@ -115,6 +150,17 @@ mkdir -p "$WORK"/{data/gnome-shell/extensions,config,cache,state,runtime}
 chmod 700 "$WORK/runtime"
 cp -r "$STAGE" "$WORK/data/gnome-shell/extensions/$UUID"
 
+# Desktop file the mock item's SNI Id resolves to (FR-ID-03 via Shell.AppSystem).
+mkdir -p "$WORK/data/applications"
+cat >"$WORK/data/applications/$MOCK_APP_ID.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Mock Tray App
+Exec=true
+Icon=dialog-information
+NoDisplay=true
+DESKTOP
+
 started=$(date +%s)
 status=0
 env -u DISPLAY -u WAYLAND_DISPLAY \
@@ -127,16 +173,24 @@ env -u DISPLAY -u WAYLAND_DISPLAY \
     GIO_USE_VFS=local \
     MST_INTEGRATION_INNER=1 \
     MST_LOG="$LOG" \
+    MST_WORK="$WORK" MST_REPO="$REPO" MST_MOCK_LOG="$MOCK_LOG" MOCK_APP_ID="$MOCK_APP_ID" \
     CYCLES="$CYCLES" STARTUP_TIMEOUT="$STARTUP_TIMEOUT" \
     dbus-run-session -- "$0" 2>"$SESSION_LOG" || status=$?
 elapsed=$(( $(date +%s) - started ))
 
 # Assertions on the shell log.
 problems=()
+expected=$((CYCLES + 1)) # enable/disable cycles + the discovery run
 enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$LOG" || true)
 disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$LOG" || true)
-[[ "$enabled" -eq "$CYCLES" ]] || problems+=("expected $CYCLES 'enabled' log lines, found $enabled")
-[[ "$disabling" -eq "$CYCLES" ]] || problems+=("expected $CYCLES 'disabling' log lines, found $disabling")
+[[ "$enabled" -eq "$expected" ]] || problems+=("expected $expected 'enabled' log lines, found $enabled")
+[[ "$disabling" -eq "$expected" ]] || problems+=("expected $expected 'disabling' log lines, found $disabling")
+added=$(grep -F "$PREFIX [TrayManager] INFO tray item added" "$LOG" | head -n1 || true)
+if [[ -z "$added" ]]; then
+    problems+=("mock item was not added to the tray")
+elif ! grep -qF "$PREFIX [AppIdentity] INFO application identity resolved" "$LOG"; then
+    problems+=("mock item identity was not resolved")
+fi
 if grep -E "\\[minimal-system-tray\\] \\[[A-Za-z]+\\] ERROR" "$LOG" >/dev/null; then
     problems+=("extension logged ERROR lines")
 fi
@@ -158,5 +212,7 @@ if [[ "$status" -ne 0 || ${#problems[@]} -gt 0 ]]; then
     exit 1
 fi
 
-echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, no extension errors."
+echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, mock item discovered,"
+echo "resolved and removed, no extension errors."
+echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

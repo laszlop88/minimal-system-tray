@@ -155,7 +155,7 @@ automated tests.
 
 ### T-012: Tray manager wiring
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** phase 2 exit criteria, FR-DISC-03, FR-DISC-06, FR-LIFE-02
 - **Acceptance criteria:**
   - `src/core/trayManager.js` connects watcher events → item proxies → identity resolution → registry, and keeps one normalized entry per item.
@@ -163,6 +163,13 @@ automated tests.
   - `extension.js` wires real implementations; everything is released on disable.
   - Discovery and the resolved identity are logged.
   - The integration test is extended: a mock item started inside the headless session is discovered and resolved, and removed when it exits; repeated enable/disable still passes.
+- **ADRs:** none
+- **Commit:** `feat: tray manager wiring, phase 2 complete (T-012)`
+- **Note:** verified in the headless shell: the mock item resolves to the fake desktop file through the real `Shell.AppSystem` (`step=sni-id`). Window-backed Shell apps (`window:N`) are ignored as identities.
+
+**Phase 2 complete.**
+
+---
 
 ## Phase 3: Tray UI
 Panel placement before Quick Settings, icons, raise-or-activate, attention indicators.

@@ -64,7 +64,7 @@ The source of truth for behaviour is `docs/requirements/functional.md` and
   ``log.debug(() => `props ${JSON.stringify(p)}`)``. Never format eagerly.
 - Context keys `body`, `summary`, `title`, `sender`, `senderName`, `preview`,
   `message`, `text`, `cmdline`, `commandLine`, `argv` are always redacted. Use
-  specific non-sensitive names (e.g. `sniId`) for values you need to see, and
+  specific non-sensitive names (e.g. `sniId`, `caller` for a D-Bus sender) for values you need to see, and
   never put notification content under any key.
 - Caught errors are always logged with context; never swallow them.
 
