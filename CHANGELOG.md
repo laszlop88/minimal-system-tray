@@ -46,5 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   escaped IDs), parent PIDs from `/proc/<pid>/stat`, and Flatpak IDs from
   `.flatpak-info`. Never reads command lines; exited processes yield nothing
   instead of errors.
+- Application identity resolution (T-011): each tray item's bus name is
+  resolved to a canonical desktop ID via window tracker, cgroup unit,
+  `.flatpak-info` and a bounded parent-process walk, falling back to the
+  item's `Id`/`Title`; results are cached per bus name and the successful
+  step is logged.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

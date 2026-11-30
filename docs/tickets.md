@@ -142,13 +142,16 @@ automated tests.
 
 ### T-011: Application identity resolution
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ID-01 … FR-ID-08, NFR-LOG-05
 - **Acceptance criteria:**
   - `src/core/applicationIdentity.js` implements the FR-ID chain (PID → window tracker → cgroup → `.flatpak-info` → parent walk → `Id`/`Title` lookup), with process info and Shell lookups injected.
   - Results are lowercase canonical desktop IDs, cached per bus name, dropped when the name vanishes, and re-resolved on re-registration.
   - The successful step is logged at INFO.
   - Unit tests with fake `/proc` fixtures: host `app-gnome-*` scope, Flatpak (cgroup and `.flatpak-info`), Snap, Electron helper needing a parent walk, unresolvable process falling back to `Id`/`Title`, and a process that exits mid-resolution.
+- **ADRs:** none
+- **Commit:** `feat(core): application identity resolution (T-011)`
+- **Note:** canonical ID = lowercase, no `application://` prefix, no `.desktop` suffix. Parent walk bounded to 8 levels with cycle protection. The real Shell lookups (window tracker, app system) are an injected interface; their adapter is part of T-012.
 
 ### T-012: Tray manager wiring
 
@@ -156,6 +159,7 @@ automated tests.
 - **Covers:** phase 2 exit criteria, FR-DISC-03, FR-DISC-06, FR-LIFE-02
 - **Acceptance criteria:**
   - `src/core/trayManager.js` connects watcher events → item proxies → identity resolution → registry, and keeps one normalized entry per item.
+  - A Shell lookup adapter implements the T-011 `shellApps` interface: `appIdForPid` via `Shell.WindowTracker.get_app_from_pid()`, `lookupDesktopId` via `Shell.AppSystem` (`lookup_app`, then heuristic basename lookup).
   - `extension.js` wires real implementations; everything is released on disable.
   - Discovery and the resolved identity are logged.
   - The integration test is extended: a mock item started inside the headless session is discovered and resolved, and removed when it exits; repeated enable/disable still passes.
