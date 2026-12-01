@@ -8,8 +8,12 @@
 //     entry's canonical ID (an application that is not running has no
 //     windows, so it gets Activate() anyway);
 //   - focused: Shell.WindowTracker's focus_app is that application;
-//   - raise: Shell.App.activate(), which activates the most recently used
-//     window and switches to its workspace; the overview is left if shown;
+//   - raise: Main.activateWindow() on the application's most recently used
+//     window (Shell.App.get_windows() is MRU-sorted), which switches to its
+//     workspace, focuses it and leaves the overview. The timestamp is the
+//     click's event time, or a server round-trip time when there is no
+//     current event. (Shell.App.activate() was not used: with a zero
+//     timestamp it neither switches workspace nor focuses in GNOME Shell 51.)
 //   - Activate(x, y): through the tray manager, at the icon's screen
 //     position (horizontal centre, bottom edge).
 //
@@ -20,6 +24,8 @@
 //
 // Every click is logged at INFO with its outcome: raised, activated,
 // fallback-raised or failed.
+
+/* global global */
 
 import Shell from 'gi://Shell';
 
@@ -116,9 +122,11 @@ export class AppActivation {
     }
 
     _raise(app) {
-        app.activate();
-        if (Main.overview.visible)
-            Main.overview.hide();
+        const [window] = app.get_windows();
+        if (!window)
+            throw new Error('application has no window to raise');
+        const time = global.get_current_time() || global.display.get_current_time_roundtrip();
+        Main.activateWindow(window, time);
     }
 
     _releasePanelGrab() {

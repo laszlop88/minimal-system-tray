@@ -86,10 +86,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to clicks.
 - Click handling in the panel (T-018): a primary click on a tray icon closes
   any open panel menu, then raises and focuses the application's most recent
-  window through `Shell.App.activate()` (switching workspace, leaving the
+  window through `Main.activateWindow()` (switching workspace, leaving the
   overview) or calls `Activate(x, y)` at the icon's screen position, per the
   T-017 rule. Each click is logged with its outcome (`raised`, `activated`,
   `fallback-raised`, `failed`) and the desktop ID. A no-op hook is in place
   for clearing notification counts in phase 4.
+- GTK test application (T-019): `tests/mocks/gtk-app.js`, a GTK 4 app with a
+  real window, a desktop file and an SNI item, whose window can toggle
+  attention and the icon and ignore `Activate()`; `WITH_TEST_APP=1 make nested`
+  starts it inside the nested session. The integration test now moves its
+  window to another workspace and checks that a click raises it there, that a
+  click on the focused app reaches `Activate()`, and that a click with no
+  window does too, driven by a test-only helper extension that is never
+  shipped. Phase 3 complete.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

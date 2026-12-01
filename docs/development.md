@@ -62,6 +62,9 @@ Never test in your primary session. Two isolated options:
   the nested session. Note: the nested shell shares your user's dconf settings,
   so enabling the extension there also enables it in your real session at its
   next login; disable it again afterwards if that is not wanted.
+  `WITH_TEST_APP=1 make nested` also starts the GTK test application
+  (`tests/mocks/gtk-app.js`) inside the nested session once the shell is up;
+  see [testing.md](testing.md#gtk-test-application) for manual checks with it.
 - **Automated:** `make test-integration` uses
   `gnome-shell --headless --virtual-monitor`, needs no viewer, and isolates
   settings and XDG directories (see [testing.md](testing.md#integration-tests)).

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Desktop file for the GTK test application (tests/mocks/gtk-app.js, T-019).
+# GNOME Shell matches the app's window (Wayland app_id) to this file; the
+# extension never launches it, so Exec is a placeholder.
+[Desktop Entry]
+Type=Application
+Name=Mock Tray App (test)
+Exec=true
+Icon=dialog-information
+NoDisplay=true

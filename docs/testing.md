@@ -93,6 +93,39 @@ gjs -m tests/mocks/sni-item.js --id demo --icon mail-unread [--register service|
 #                 attention <name> | overlay <name> | calls | quit
 ```
 
+## GTK test application
+
+`tests/mocks/gtk-app.js` (T-019) is a GTK 4 application with a real window
+and an SNI item (the mock above), application ID `org.example.MockTrayApp`.
+Its desktop file is `tests/mocks/share/applications/org.example.MockTrayApp.desktop`;
+the shell must see it (through `XDG_DATA_DIRS`) to match the window to the
+application. The SNI item registers once the window is mapped, so identity
+resolution finds the app through its window (`step=window-tracker`).
+
+```bash
+gjs -m tests/mocks/gtk-app.js [--ignore-activate] [--icon NAME] [--attention-icon NAME]
+```
+
+`Activate()` hides the window when it is shown and presents it otherwise
+(like a "hide to tray" application); `--ignore-activate`, or the checkbox in
+the window, makes it accept `Activate()` and do nothing. The window also
+toggles `NeedsAttention`, the attention icon, and the main icon. Output: one
+line per event (`ready <busName>`, `call Activate <x> <y>`,
+`activate hidden|presented|ignored`).
+
+Manual checks in the nested shell: `WITH_TEST_APP=1 make nested`, then enable
+the extension in the nested session (see [development.md](development.md#nested-gnome-shell)).
+
+- Move the app's window to another workspace (Super+Shift+Page Down), go back,
+  click its tray icon: the shell switches workspace and focuses the window
+  (`outcome=raised`).
+- Click again while it is focused: `Activate()` hides it (`outcome=activated`);
+  click once more: it comes back (`outcome=activated`, no windows).
+- Tick "Ignore Activate()" and click while focused: nothing happens, as the
+  app decided (FR-ACT-02).
+- Toggle "Needs attention" with and without the attention icon: the attention
+  icon or the red dot appears and disappears immediately.
+
 ## Integration tests
 
 `make test-integration` (script: `tools/run-integration.sh`) stages the
@@ -115,8 +148,15 @@ while the mock keeps running (its icon is removed, then shown again exactly
 once), switch the mock to `NeedsAttention` (expect `attention indicator
 changed … indicator=dot`), give it a resolvable attention icon
 (`indicator=attention-icon`) and set it back to `Active` (`indicator=none`),
-make the mock exit, wait for `tray item removed` and
-`tray icon removed`, disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
+make the mock exit, wait for `tray item removed` and `tray icon removed`. Then the **activation** pass: enable the test helper
+extension (`tests/integration/helper/`, installed only into the temporary
+data dir; it exposes `org.example.MstTestHelper` to click tray icons, move
+windows and report focus), start the GTK test app on the test shell's Wayland
+display, move its window to workspace 1 and go to workspace 0, click its icon
+(expect `outcome=raised`, the app focused and its workspace active), click
+again (`outcome=activated`, the app hides its window), click once more
+(`outcome=activated` with no window, the app shows it again), stop the app
+and disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
 Afterwards it checks the shell log:
 
@@ -125,8 +165,10 @@ Afterwards it checks the shell log:
 - the tray container was placed directly before Quick Settings on every enable
   (`index + 1 == quickSettingsIndex`) and removed on every disable,
 - the mock item was added and its application identity resolved,
-- its icon was shown twice, alone at index 0, and removed twice leaving no
-  icons; every disable reports `tray icons destroyed (count=0)`,
+- icons were shown three times (mock twice, GTK app once), alone at index 0,
+  and removed three times leaving no icons; every disable reports `tray icons destroyed (count=0)`,
+- the three clicks had the outcomes `raised`, `activated`, `activated`, all
+  attributed to `org.example.mocktrayapp`,
 - no `[minimal-system-tray] [...] ERROR` lines,
 - no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.
 
@@ -140,6 +182,7 @@ Output (git-ignored, kept after the run):
 |---|---|
 | `tests/integration/output/shell.log` | GNOME Shell output, including all extension log lines |
 | `tests/integration/output/mock-item.log` | output of the mock SNI app |
+| `tests/integration/output/gtk-app.log` | output of the GTK test app |
 | `tests/integration/output/session.log` | private bus daemon and services it activated (portals etc.); noise, useful only when the shell fails to start |
 
 On failure the script lists the failed assertions and the extension's log

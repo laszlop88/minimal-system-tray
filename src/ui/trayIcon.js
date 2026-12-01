@@ -82,7 +82,7 @@ export class TrayIcon {
         });
         this.actor = new St.Button({
             style_class: 'panel-button minimal-system-tray-icon',
-            button_mask: St.ButtonMask.ONE,
+            button_mask: St.ButtonMask.PRIMARY,
             reactive: true,
             track_hover: true,
             y_align: Clutter.ActorAlign.FILL,

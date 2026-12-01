@@ -1,0 +1,7 @@
+{
+    "uuid": "minimal-system-tray-test-helper@laszlop88.github.io",
+    "name": "Minimal System Tray test helper",
+    "description": "Integration tests only: lets the headless test click tray icons and inspect windows. Never shipped.",
+    "shell-version": ["51"],
+    "version-name": "0"
+}

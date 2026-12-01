@@ -114,14 +114,17 @@ export class MockStatusNotifierItem {
      *   KDE style `org.kde.StatusNotifierItem-<pid>-<n>`; null = unique name only
      * @param {string} [options.objectPath] default `/StatusNotifierItem`
      * @param {boolean} [options.failActivate] Activate() replies UnknownMethod
+     * @param {Function} [options.onActivate] (x, y) after a successful
+     *   Activate() reply, e.g. to show or hide a window
      */
     constructor(options = {}) {
-        const {busName, objectPath, failActivate, ...props} = options;
+        const {busName, objectPath, failActivate, onActivate, ...props} = options;
         this.busName = busName === undefined
             ? `org.kde.StatusNotifierItem-${new Gio.Credentials().get_unix_pid()}-${++nameCounter}`
             : busName;
         this.objectPath = objectPath ?? DEFAULT_ITEM_PATH;
         this.failActivate = failActivate ?? false;
+        this.onActivate = onActivate ?? null;
         this.props = {...DEFAULTS, ...props};
         this.calls = [];
         this.connection = null;
@@ -267,6 +270,7 @@ export class MockStatusNotifierItem {
                         'Activate is not implemented by this item');
                 } else {
                     invocation.return_value(null);
+                    this.onActivate?.(...params);
                 }
             },
             SecondaryActivateAsync: (params, invocation) => {

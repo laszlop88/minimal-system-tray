@@ -257,12 +257,17 @@ application forward, including when its window is on another workspace.
 
 ### T-019: GTK test application
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-TEST-05, FR-ACT-01, FR-ACT-02, NFR-TEST-04 (partial)
 - **Acceptance criteria:**
   - `tests/mocks/` GTK app with a real window, a desktop file and an SNI item (reusing the mock item), with options to ignore `Activate()` and to toggle attention/icon from its window.
   - Documented use in the nested shell (`make nested`) for manual checks.
   - Integration test: with the app's window on another workspace, a simulated click on its tray icon raises it (verified via focus / workspace change in the shell log), and with the app focused the click reaches `Activate()`.
+- **ADRs:** none
+- **Commit:** `test(mocks): GTK test application and activation integration test (T-019)`
+- **Note:** clicks are emitted on the icon (`clicked`) by a test-only helper extension (`tests/integration/helper/`, D-Bus `org.example.MstTestHelper`), because GNOME Shell 51 has no command-line switch for unsafe mode and `Eval`; it is installed only into the test's temporary data dir. The test found that `Shell.App.activate()` neither switches workspace nor focuses without an event timestamp, so T-018's raise now uses `Main.activateWindow()` on the most recent window with a round-trip timestamp fallback (and `St.ButtonMask.PRIMARY` replaces the deprecated `ONE`). The test app toggles its window on `Activate()` by visibility, since a headless seat has no keyboard focus. `WITH_TEST_APP=1 make nested` was written but not run (interactive).
+
+**Phase 3 complete.**
 
 ---
 

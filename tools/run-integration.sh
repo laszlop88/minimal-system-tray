@@ -14,6 +14,7 @@
 # Output: tests/integration/output/shell.log     GNOME Shell output
 #         tests/integration/output/session.log   private bus + activated services
 #         tests/integration/output/mock-item.log mock SNI application output
+#         tests/integration/output/gtk-app.log   GTK test application output
 
 set -euo pipefail
 
@@ -160,6 +161,72 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     wait_log "[TrayIcon] INFO tray icon removed" "mock item icon removal"
     echo "discovery: mock item and its icon removed after exit"
 
+    # Activation (T-019): the GTK test app's window is moved to another
+    # workspace; a click on its tray icon must raise it there (FR-ACT-01).
+    # Clicked again while focused, the click must reach Activate()
+    # (FR-ACT-02), which hides the window; with no window left, the next click
+    # is Activate() again (FR-ACT-03) and the app shows its window. Clicks are
+    # emitted on the icon by the test helper extension.
+    gnome-extensions enable "$HELPER_UUID"
+    gdbus wait --session --timeout "$STATE_TIMEOUT" org.example.MstTestHelper ||
+        fail "activation: test helper extension did not start"
+    helper() { # helper <method> <args...>
+        gdbus call --session --dest org.example.MstTestHelper --object-path /org/example/MstTestHelper \
+            --method "org.example.MstTestHelper.$1" "${@:2}"
+    }
+    app_state() { helper State "$GTK_APP_ID.desktop"; }
+    wait_app_state() { # wait_app_state <fixed-string> <what>
+        local st=
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            st=$(app_state)
+            [[ "$st" == *"$1"* ]] && return 0
+            sleep 0.1
+        done
+        fail "$2: expected $1 in $st"
+    }
+    wait_app_log() { # wait_app_log <fixed-string> <what>
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            grep -qF -- "$1" "$MST_APP_LOG" && return 0
+            sleep 0.1
+        done
+        fail "$2: line not found in the GTK app output: $1"
+    }
+    click() { # click <expected-count> <expected-outcome> <what>
+        [[ "$(helper ClickTrayIcon 0)" == "(true,)" ]] || fail "$3: no tray icon to click"
+        wait_count "[AppActivation] INFO tray icon clicked" "$1" "$3"
+        grep -F "[AppActivation] INFO tray icon clicked" "$log" | tail -n1 | grep -qF "outcome=$2" ||
+            fail "$3: expected outcome=$2, got: $(grep -F "tray icon clicked" "$log" | tail -n1)"
+    }
+
+    socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)
+    [[ -n "$socket" ]] || fail "activation: no Wayland socket in the test runtime dir"
+    WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo \
+        gjs -m "$MST_REPO/tests/mocks/gtk-app.js" >"$MST_APP_LOG" 2>&1 &
+    app_pid=$!
+    wait_app_log "ready " "activation: GTK app registration"
+    wait_count "[TrayIcon] INFO tray icon shown" 3 "activation: GTK app icon"
+    wait_app_state '"windows":1' "activation: GTK app window"
+
+    [[ "$(helper MoveAppToWorkspace "$GTK_APP_ID.desktop" 1)" == "(true,)" ]] ||
+        fail "activation: could not move the GTK app window"
+    wait_app_state '"onActiveWorkspace":false' "activation: window on another workspace"
+    click 1 raised "activation: click with the window on another workspace"
+    wait_app_state "\"focusApp\":\"$GTK_APP_ID.desktop\"" "activation: app focused after the click"
+    wait_app_state '"onActiveWorkspace":true' "activation: switched to the window's workspace"
+    echo "activation: window on another workspace raised, workspace switched, focused"
+
+    click 2 activated "activation: click with the app focused"
+    wait_app_log "activate hidden" "activation: Activate() reached the focused app"
+    wait_app_state '"windows":0' "activation: app hid its window"
+    click 3 activated "activation: click with no window"
+    wait_app_log "activate presented" "activation: Activate() with no window"
+    echo "activation: focused app got Activate() (hid), windowless app got Activate() (shown)"
+
+    kill -TERM "$app_pid" 2>/dev/null || true
+    wait "$app_pid" 2>/dev/null || true
+    wait_count "[TrayIcon] INFO tray icon removed" 3 "activation: GTK app icon removal"
+    gnome-extensions disable "$HELPER_UUID"
+
     gnome-extensions disable "$UUID"
     wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
 
@@ -179,6 +246,9 @@ LOG=$OUT_DIR/shell.log
 SESSION_LOG=$OUT_DIR/session.log # private bus daemon and activated services
 MOCK_LOG=$OUT_DIR/mock-item.log
 MOCK_APP_ID=org.example.MockTray
+APP_LOG=$OUT_DIR/gtk-app.log
+GTK_APP_ID=org.example.MockTrayApp
+HELPER_UUID=minimal-system-tray-test-helper@laszlop88.github.io
 mkdir -p "$OUT_DIR"
 : >"$LOG"
 
@@ -191,6 +261,7 @@ trap cleanup EXIT
 mkdir -p "$WORK"/{data/gnome-shell/extensions,config,cache,state,runtime}
 chmod 700 "$WORK/runtime"
 cp -r "$STAGE" "$WORK/data/gnome-shell/extensions/$UUID"
+cp -r "$REPO/tests/integration/helper" "$WORK/data/gnome-shell/extensions/$HELPER_UUID"
 
 # Desktop file the mock item's SNI Id resolves to (FR-ID-03 via Shell.AppSystem).
 mkdir -p "$WORK/data/applications"
@@ -202,6 +273,8 @@ Exec=true
 Icon=dialog-information
 NoDisplay=true
 DESKTOP
+# Desktop file of the GTK test application (T-019).
+cp "$REPO/tests/mocks/share/applications/$GTK_APP_ID.desktop" "$WORK/data/applications/"
 
 started=$(date +%s)
 status=0
@@ -216,6 +289,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY \
     MST_INTEGRATION_INNER=1 \
     MST_LOG="$LOG" \
     MST_WORK="$WORK" MST_REPO="$REPO" MST_MOCK_LOG="$MOCK_LOG" MOCK_APP_ID="$MOCK_APP_ID" \
+    MST_APP_LOG="$APP_LOG" GTK_APP_ID="$GTK_APP_ID" HELPER_UUID="$HELPER_UUID" \
     CYCLES="$CYCLES" STARTUP_TIMEOUT="$STARTUP_TIMEOUT" \
     dbus-run-session -- "$0" 2>"$SESSION_LOG" || status=$?
 elapsed=$(( $(date +%s) - started ))
@@ -245,15 +319,22 @@ removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" 
 [[ "$removed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container removed' lines, found $removed_count")
 
-# Icons (T-015): the mock item's icon is shown once per enable it is present
-# in (twice), always alone at index 0, and removed twice (disable, then exit);
-# no icon is left for the final destroy of any disable.
+# Icons (T-015, T-019): the mock item's icon is shown once per enable it is
+# present in (twice), the GTK app's once, always alone at index 0; each is
+# removed again (disable, mock exit, app exit); no icon is left for the final
+# destroy of any disable.
 shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$LOG" || true)
-[[ "$(grep -c . <<<"$shown" || true)" -eq 2 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 2 ]] ||
-    problems+=("expected two 'tray icon shown' lines at index 0, found: ${shown:-none}")
+[[ "$(grep -c . <<<"$shown" || true)" -eq 3 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 3 ]] ||
+    problems+=("expected three 'tray icon shown' lines at index 0, found: ${shown:-none}")
 removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$LOG" || true)
-[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 2 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 2 ]] ||
-    problems+=("expected two 'tray icon removed' lines leaving 0 icons, found: ${removed_icons:-none}")
+[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 3 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
+    problems+=("expected three 'tray icon removed' lines leaving 0 icons, found: ${removed_icons:-none}")
+# Activation (T-019): three clicks, in order raised, activated, activated.
+outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)
+[[ "$outcomes" == "outcome=raised outcome=activated outcome=activated " ]] ||
+    problems+=("unexpected click outcomes: ${outcomes:-none}")
+grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -qvF "appId=${GTK_APP_ID,,}" &&
+    problems+=("a click was not attributed to ${GTK_APP_ID,,}")
 destroyed=$(grep -F "$PREFIX [TrayIcon] INFO tray icons destroyed" "$LOG" || true)
 destroyed_count=$(grep -c . <<<"$destroyed" || true)
 [[ -n "$destroyed" && "$destroyed_count" -eq "$expected" ]] ||
@@ -290,8 +371,8 @@ fi
 
 echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
 echo "Quick Settings and removed each time, mock item discovered, resolved, shown as an icon"
-echo "and removed, attention dot / icon shown and cleared, all icons destroyed on every"
-echo "disable, no errors."
+echo "and removed, attention dot / icon shown and cleared, GTK app raised from another"
+echo "workspace and activated by clicks, all icons destroyed on every disable, no errors."
 echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"
