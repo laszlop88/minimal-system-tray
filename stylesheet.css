@@ -44,8 +44,10 @@
 /* Attention / notification dot (FR-ATT-03, FR-NDOT-05): top-right corner of
  * the icon. Its size is set in code relative to the icon size (DOT_RATIO);
  * the radius is clamped by St to a circle. Red is GNOME's palette red 3, as
- * used for destructive and error accents. */
+ * used for destructive and error accents. A 1 px ring in the panel colour
+ * cuts it out of the icon, so it stays visible on red or busy icons. */
 .minimal-system-tray-attention-dot {
     background-color: #e01b24;
+    border: 1px solid #000000;
     border-radius: 999px;
 }

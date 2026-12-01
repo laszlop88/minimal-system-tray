@@ -5,7 +5,10 @@
 //
 //   gjs -m tests/mocks/sni-item.js [--id ID] [--title T] [--icon NAME]
 //       [--status Active|Passive|NeedsAttention] [--register service|path|none]
-//       [--no-bus-name] [--fail-activate]
+//       [--no-bus-name] [--fail-activate] [--pixmaps 16,32,64]
+//
+// --pixmaps publishes solid square IconPixmaps of those sizes; combine with
+// --icon '' to make the pixmap the only icon.
 //
 // Then type commands on stdin (one per line):
 //   status <Active|Passive|NeedsAttention>   icon <name>      title <text>
@@ -20,7 +23,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import System from 'system';
 
-import {MockStatusNotifierItem} from './statusNotifierItem.js';
+import {MockStatusNotifierItem, solidPixmap} from './statusNotifierItem.js';
 
 function parseArgs(argv) {
     const opts = {register: 'auto'};
@@ -39,6 +42,7 @@ function parseArgs(argv) {
         case '--register': opts.register = value(); break;
         case '--no-bus-name': opts.busName = null; break;
         case '--fail-activate': opts.failActivate = true; break;
+        case '--pixmaps': opts.iconPixmap = value().split(',').map(n => solidPixmap(Number(n))); break;
         default: throw new Error(`unknown option ${arg}`);
         }
     }

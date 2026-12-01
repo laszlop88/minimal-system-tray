@@ -363,12 +363,15 @@ the visual checks.
 
 ### T-027: Scaling, overlay and dot legibility
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-05, FR-ICON-09, FR-ICON-10, FR-ATT-03, FR-NDOT-05
 - **Acceptance criteria:**
   - The headless integration test runs at scale 1, 2 and 1.25 (fractional): pills stay circles, gaps stay 2 logical px, pixmaps are chosen for the physical size.
   - Overlay (bottom-right) and dot (top-right) never overlap the pill edge or each other on the smallest icon size, and the dot stays visible against light and dark panels (thin contrasting ring if needed).
   - Screenshots for each scale are stored with the run for review.
+- **ADRs:** none
+- **Commit:** `fix(ui): overlay and dot placement, scaling checks (T-027)`
+- **Note:** the virtual monitor is now 2560×1600, the smallest size for which Mutter offers scale 2; scales are applied temporarily with `ApplyMonitorsConfig`. In the logical layout mode the St scale factor stays 1 and the actors' resource scale is whole (2 at 1.25), so the 64 px pixmap is chosen at 1.25 as at 2. The checks found two real bugs, both fixed: overlay and dot were centred (alignment needs `x_expand`/`y_expand` in a BinLayout), and a main layer re-created for a new scale was painted over the overlay (explicit restacking). The activation step now also waits for the app to lose focus after the move, a race that leaving the overview exposed.
 
 ### T-028: Cleanup under load
 

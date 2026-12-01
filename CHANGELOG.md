@@ -135,11 +135,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the white tint applies in both styles. Ships `stylesheet-dark.css` and
   `stylesheet-light.css`, which GNOME Shell swaps on a light/dark switch; both
   import `stylesheet.css`.
+- Scaling checks (T-027): the integration test runs the look checks at scale
+  1, 2 and 1.25 (fractional) and keeps a screenshot of each; the dot has a
+  1 px ring in the panel colour so it stays visible on red or busy icons.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 
 ### Fixed
 
+- Overlay and dot placement (T-027): overlay icons and the dot were drawn
+  centred on the icon instead of in their corners (Clutter applies a child's
+  alignment in a BinLayout only when it expands), and an icon re-rendered at
+  a new scale could hide its overlay; the paint order is now main, overlay,
+  dot.
 - Notification dot (T-023): GNOME Shell's own "<app> is ready" notifications,
   posted when a window is presented without an activation token (as after a
   tray `Activate()`), no longer set the dot; only notifications sent by

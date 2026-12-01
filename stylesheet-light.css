@@ -17,6 +17,14 @@
 /* In the overview the panel is transparent over the dark overview background
  * even in the light style (the theme then draws panel buttons light-on-dark),
  * so the dark tints apply again. */
+#panel .minimal-system-tray-attention-dot {
+    border-color: #fafafb;
+}
+
+#panel:overview .minimal-system-tray-attention-dot {
+    border-color: #000000;
+}
+
 #panel:overview .minimal-system-tray-icon:hover {
     background-color: rgba(255, 255, 255, 0.1);
 }

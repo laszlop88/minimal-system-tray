@@ -174,6 +174,7 @@ export class TrayIcon {
                 overlaySize, scale, true);
 
             this._updateBadge(presentation.badge, mainSize);
+            this._restack();
             this._logIndicator(presentation);
         } catch (error) {
             this._log.error('failed to render icon', {operation: 'render', itemId: this._itemId, error});
@@ -206,6 +207,10 @@ export class TrayIcon {
                     style_class: 'minimal-system-tray-attention-dot',
                     x_align: Clutter.ActorAlign.END,
                     y_align: Clutter.ActorAlign.START,
+                    // Clutter applies a child's alignment in a BinLayout only
+                    // when it expands; without it the dot is centred.
+                    x_expand: true,
+                    y_expand: true,
                 });
                 this._stack.add_child(current.actor);
             }
@@ -215,8 +220,23 @@ export class TrayIcon {
                 current.actor.set_size(size, size);
                 current.size = size;
             }
-            this._stack.set_child_above_sibling(current.actor, null);
         }
+    }
+
+    /**
+     * Keep the paint order main < overlay < dot. A layer recreated later
+     * (new source, size or scale) is appended on top, which would otherwise
+     * hide the overlay behind a re-rendered main icon.
+     */
+    _restack() {
+        const main = this._layers.main.actor;
+        const overlay = this._layers.overlay.actor;
+        if (main)
+            this._stack.set_child_below_sibling(main, null);
+        if (overlay)
+            this._stack.set_child_above_sibling(overlay, main);
+        if (this._badge.actor)
+            this._stack.set_child_above_sibling(this._badge.actor, null);
     }
 
     _logIndicator(presentation) {
@@ -311,6 +331,8 @@ export class TrayIcon {
             icon_size: this._unscaled(size),
             x_align: align,
             y_align: align,
+            x_expand: true, // see the dot: alignment needs expand
+            y_expand: true,
         });
     }
 
@@ -326,6 +348,8 @@ export class TrayIcon {
             content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
             x_align: align,
             y_align: align,
+            x_expand: true, // see the dot: alignment needs expand
+            y_expand: true,
         });
         actor.set_content_scaling_filters(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
         actor.set_size(size, size);

@@ -142,7 +142,7 @@ the extension in the nested session (see [development.md](development.md#nested-
 
 `make test-integration` (script: `tools/run-integration.sh`) stages the
 extension and starts a headless GNOME Shell (`--headless --wayland --no-x11
---virtual-monitor 1280x800`) inside `dbus-run-session`, with:
+--virtual-monitor 2560x1600`, large enough for scale 2) inside `dbus-run-session`, with:
 
 - temporary `XDG_DATA_HOME` / `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` /
   `XDG_STATE_HOME` / `XDG_RUNTIME_DIR` (the staged extension is copied into
@@ -164,10 +164,15 @@ make the mock exit, wait for `tray item removed` and `tray icon removed`. Then t
 extension (`tests/integration/helper/`, installed only into the temporary
 data dir; it exposes `org.example.MstTestHelper` to click tray icons, move
 windows and report focus), start the GTK test app on the test shell's Wayland
-display, start a second mock item next to it and check the **look** from
-the helper's `TrayGeometry` (round 30 px pills at scale 1, 2 px gaps, tray
-directly before Quick Settings, no `panel-button` frame; saved as
-`tray-geometry.json` with a `tray-scale-1.png` screenshot), check the
+display, start a second mock item next to it (pixmaps only, 16/32/64 px, in
+`NeedsAttention` with an overlay) and check the **look** at scale 1, 2 and
+1.25 (switched through `org.gnome.Mutter.DisplayConfig`): from the helper's
+`TrayGeometry`, `tests/integration/checkGeometry.js` asserts round pills of
+icon size + 10 px, 2 px gaps, the tray directly before Quick Settings, no
+`panel-button` frame, the pixmap chosen for icon size × resource scale, the
+overlay bottom-right above the icon and the dot top-right on top, all inside
+the pill (saved as `tray-geometry-scale-*.json` and `tray-scale-*.png`). Then
+check the
 **hover and pressed tints** (helper `SetIconState`, `SetColorScheme`,
 `SetOverview`; tints read back from the theme nodes) for the dark style, the
 light style and the light style in the overview, with a screenshot of each,

@@ -58,6 +58,16 @@ function trayIcons() {
     return trayContainer()?.get_children() ?? [];
 }
 
+/** Width of the drawn pixmap (St.ImageContent) of an icon's main layer, or 0. */
+function pixmapSize(icon) {
+    for (const layer of icon.get_child().get_children()) {
+        const content = layer.get_content?.();
+        if (content instanceof St.ImageContent)
+            return content.get_preferred_size()[1];
+    }
+    return 0;
+}
+
 /** Transformed box in logical pixels (stage pixels / scale factor). */
 function box(actor, scale) {
     const [x, y] = actor.get_transformed_position();
@@ -120,6 +130,12 @@ export default class TestHelperExtension extends Extension {
                 styleClasses: icon.get_style_class_name(),
                 iconSize: Math.round(icon.get_child().get_theme_node().get_length('icon-size') / scale),
                 background: (c => [c.red, c.green, c.blue, c.alpha])(icon.get_theme_node().get_background_color()),
+                resourceScale: icon.get_child().get_resource_scale(),
+                pixmapSize: pixmapSize(icon),
+                layers: icon.get_child().get_children().map(a => ({
+                    ...box(a, scale),
+                    kind: a.has_style_class_name?.('minimal-system-tray-attention-dot') ? 'dot' : 'icon',
+                })),
             })),
         });
     }
