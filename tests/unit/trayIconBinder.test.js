@@ -7,7 +7,7 @@ import {TrayIconBinder} from '../../src/core/trayIconBinder.js';
 
 const NO_ICON = {name: '', pixmaps: []};
 const state = (name, extra = {}) => ({
-    status: 'Active', icon: {name, pixmaps: []}, overlayIcon: NO_ICON, iconThemePath: '', title: '', ...extra,
+    status: 'Active', icon: {name, pixmaps: []}, attentionIcon: NO_ICON, overlayIcon: NO_ICON, iconThemePath: '', title: '', ...extra,
 });
 const entry = (itemId, s = state(itemId)) => ({itemId, state: s});
 
@@ -84,6 +84,18 @@ test('only icon-related changes reach the view', () => {
     binder.entryChanged(entry('a', state('b', {overlayIcon: {name: 'o', pixmaps: []}})), ['overlayIcon']);
     assert.equal(panel[0].calls.length, 4);
     assert.equal(panel[0].calls[3].overlayIcon.name, 'o');
+});
+
+test('status and attention icon changes reach the view immediately (FR-ATT-04)', () => {
+    const {binder, panel} = setup({order: ['a']});
+    binder.entryAdded(entry('a'));
+    assert.equal(panel[0].calls[0].status, 'Active');
+    binder.entryChanged(entry('a', state('a', {status: 'NeedsAttention'})), ['status']);
+    binder.entryChanged(entry('a', state('a', {status: 'NeedsAttention', attentionIcon: {name: 'att', pixmaps: []}})),
+        ['attentionIcon']);
+    binder.entryChanged(entry('a', state('a')), ['status', 'attentionIcon']);
+    assert.deepEqual(panel[0].calls.map(c => [c.status, c.attentionIcon.name]),
+        [['Active', ''], ['NeedsAttention', ''], ['NeedsAttention', 'att'], ['Active', '']]);
 });
 
 test('changes for unknown entries are ignored', () => {

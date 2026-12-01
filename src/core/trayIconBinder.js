@@ -10,11 +10,12 @@
 // icon-related key changed (NFR-PERF-02).
 //
 // Injected view factory:
-//   createIcon({itemId, index}) -> {setIcons({icon, overlayIcon, iconThemePath}), destroy()}
+//   createIcon({itemId, index}) -> {setIcons(input), destroy()}
+// with `input` from iconInput().
 // where `index` is the position among the icons shown at that moment.
 
-/** State keys that affect what an icon draws. */
-export const ICON_KEYS = Object.freeze(['icon', 'overlayIcon', 'iconThemePath']);
+/** State keys that affect what an icon draws (status: FR-ATT-04). */
+export const ICON_KEYS = Object.freeze(['icon', 'attentionIcon', 'overlayIcon', 'iconThemePath', 'status']);
 
 /**
  * @param {object} state normalized SNI state
@@ -23,8 +24,10 @@ export const ICON_KEYS = Object.freeze(['icon', 'overlayIcon', 'iconThemePath'])
 export function iconInput(state) {
     return {
         icon: state.icon,
+        attentionIcon: state.attentionIcon,
         overlayIcon: state.overlayIcon,
         iconThemePath: state.iconThemePath,
+        status: state.status,
     };
 }
 

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* Tray container, inserted before Quick Settings (ADR 0011).
- * Badge styles follow in T-016. */
+/* Tray container, inserted before Quick Settings (ADR 0011). */
 .minimal-system-tray {
     spacing: 0;
 }
@@ -10,3 +9,12 @@
  * size, padding and hover come from the shell theme's
  * `#panel .panel-button .system-status-icon`, so they look like every other
  * panel status icon (FR-ICON-08). */
+
+/* Attention dot (FR-ATT-03, FR-CNT-10): top-right corner of the icon. Its
+ * size is set in code relative to the icon size (DOT_RATIO); the radius is
+ * clamped by St to a circle. Red is GNOME's palette red 3, as used for
+ * destructive and error accents. */
+.minimal-system-tray-attention-dot {
+    background-color: #e01b24;
+    border-radius: 999px;
+}

@@ -129,6 +129,30 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
         fail "re-enable: the running item's icon was not shown again"
     echo "re-enable: icon removed on disable and shown again after enable"
 
+    # Attention (T-016): NeedsAttention without an attention icon gets the
+    # dot; with a resolvable attention icon, the icon replaces the dot; back
+    # to Active removes the indicator (FR-ATT-02…04).
+    echo "status NeedsAttention" >&3
+    wait_log "[TrayIcon] INFO attention indicator changed" "attention dot"
+    grep -F "[TrayIcon] INFO attention indicator changed" "$log" | tail -n1 | grep -qF "indicator=dot" ||
+        fail "attention: expected the dot first"
+    echo "attention dialog-warning" >&3
+    wait_count() { # wait_count <fixed-string> <n> <what>
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            [[ "$(grep -cF -- "$1" "$log")" -ge "$2" ]] && return 0
+            sleep 0.1
+        done
+        fail "$3: expected $2 lines of: $1"
+    }
+    wait_count "[TrayIcon] INFO attention indicator changed" 2 "attention icon"
+    grep -F "[TrayIcon] INFO attention indicator changed" "$log" | tail -n1 | grep -qF "indicator=attention-icon" ||
+        fail "attention: expected the attention icon to replace the dot"
+    echo "status Active" >&3
+    wait_count "[TrayIcon] INFO attention indicator changed" 3 "attention cleared"
+    grep -F "[TrayIcon] INFO attention indicator changed" "$log" | tail -n1 | grep -qF "indicator=none" ||
+        fail "attention: expected the indicator to disappear on Active"
+    echo "attention: dot, attention icon, cleared"
+
     echo quit >&3
     exec 3>&-
     wait "$mock_pid" 2>/dev/null || true
@@ -266,7 +290,8 @@ fi
 
 echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
 echo "Quick Settings and removed each time, mock item discovered, resolved, shown as an icon"
-echo "and removed, all icons destroyed on every disable, no errors."
+echo "and removed, attention dot / icon shown and cleared, all icons destroyed on every"
+echo "disable, no errors."
 echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

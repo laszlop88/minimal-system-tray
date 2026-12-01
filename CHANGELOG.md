@@ -70,5 +70,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   icon-related changes redraw it; icons are removed when their application
   exits and all are destroyed on disable. The integration test checks the
   mock item's icon across exit and disable/enable.
+- Attention indicator (T-016): on `NeedsAttention` the application's attention
+  icon replaces the normal icon when it resolves; otherwise a small red dot
+  (sized relative to the icon) appears in the icon's top-right corner. It
+  updates immediately on `NewStatus` and disappears when the status changes
+  back. A pure rule decides icon and badge, with one badge slot per icon that
+  the numeric badge of phase 4 will take over. The integration test checks
+  dot, attention icon and clearing.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

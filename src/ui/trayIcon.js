@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One tray icon in the panel (FR-ICON-01…05, FR-ICON-07…09, NFR-PERF-02,
-// ADR 0012).
+// One tray icon in the panel (FR-ICON-01…05, FR-ICON-07…09, FR-ATT-01…04,
+// NFR-PERF-02, ADR 0012).
 //
 //   St.Bin .panel-button .minimal-system-tray-icon     (hover highlight)
 //   └─ St.Widget .system-status-icon, BinLayout        (theme icon-size, padding)
 //      ├─ main:    St.Icon (theme name / file)  or  St.Widget + St.ImageContent (pixmap)
-//      └─ overlay: same, bottom-right, OVERLAY_RATIO of the icon size
+//      ├─ overlay: same, bottom-right, OVERLAY_RATIO of the icon size
+//      └─ badge:   St.Widget .minimal-system-tray-attention-dot, top-right,
+//                  DOT_RATIO of the icon size (one badge per icon; the
+//                  numeric badge of phase 4 takes this slot)
+//
+// On NeedsAttention the attention icon replaces the main icon when it resolves;
+// otherwise the normal icon gets the dot (core/attentionIndicator.js). Each
+// change of indicator is logged at INFO.
 //
 // The theme's `icon-size` for panel status icons decides the size; nothing is
 // hardcoded. Names are looked up first in a private St.IconTheme searching only
@@ -31,6 +38,12 @@ import {
     physicalIconSize,
     sameIconSource,
 } from '../core/iconRendering.js';
+import {
+    BadgeKind,
+    DOT_RATIO,
+    attentionPresentation,
+    indicatorName,
+} from '../core/attentionIndicator.js';
 
 export const FALLBACK_ICON_NAME = 'image-missing';
 const DEFAULT_ICON_SIZE = 16; // only if the theme defines no icon-size
@@ -55,6 +68,8 @@ export class TrayIcon {
             main: {actor: null, source: null, size: 0, scale: 0},
             overlay: {actor: null, source: null, size: 0, scale: 0},
         };
+        this._badge = {actor: null, kind: BadgeKind.NONE, size: 0};
+        this._indicator = 'none';
         this._iconSize = 0;
         this._scale = 0;
 
@@ -85,11 +100,19 @@ export class TrayIcon {
      *
      * @param {object} icons icons
      * @param {{name: string, pixmaps: object[]}} icons.icon main icon
+     * @param {{name: string, pixmaps: object[]}} [icons.attentionIcon] attention icon
      * @param {{name: string, pixmaps: object[]}} [icons.overlayIcon] overlay
      * @param {string} [icons.iconThemePath] the item's IconThemePath
+     * @param {string} [icons.status] SNI status
      */
-    setIcons({icon, overlayIcon = NO_ICON, iconThemePath = ''}) {
-        this._icons = {icon: icon ?? NO_ICON, overlayIcon: overlayIcon ?? NO_ICON, iconThemePath};
+    setIcons({icon, attentionIcon = NO_ICON, overlayIcon = NO_ICON, iconThemePath = '', status = 'Active'}) {
+        this._icons = {
+            icon: icon ?? NO_ICON,
+            attentionIcon: attentionIcon ?? NO_ICON,
+            overlayIcon: overlayIcon ?? NO_ICON,
+            iconThemePath,
+            status,
+        };
         this._render();
     }
 
@@ -104,6 +127,7 @@ export class TrayIcon {
         this._stack = null;
         this._layers.main.actor = null;
         this._layers.overlay.actor = null;
+        this._badge.actor = null;
         this._pathTheme = null;
     }
 
@@ -116,7 +140,10 @@ export class TrayIcon {
             const mainSize = this._iconSize;
             const overlaySize = Math.max(1, Math.round(mainSize * OVERLAY_RATIO));
 
-            let main = this._chooseSource(this._icons.icon, mainSize, scale);
+            const presentation = this._present(mainSize, scale);
+            let main = presentation.icon === 'attention'
+                ? presentation.attentionSource
+                : this._chooseSource(this._icons.icon, mainSize, scale);
             if (main.kind === 'none')
                 main = {kind: 'fallback', reason: 'no icon provided'};
             if (main.kind === 'fallback' && !sameIconSource(this._layers.main.source, main))
@@ -126,10 +153,60 @@ export class TrayIcon {
             const overlay = this._chooseSource(this._icons.overlayIcon, overlaySize, scale);
             this._updateLayer(this._layers.overlay, overlay.kind === 'fallback' ? {kind: 'none'} : overlay,
                 overlaySize, scale, true);
+
+            this._updateBadge(presentation.badge, mainSize);
+            this._logIndicator(presentation);
         } catch (error) {
             this._log.error('failed to render icon', {operation: 'render', itemId: this._itemId, error});
             this._showFallbackAfterError();
         }
+    }
+
+    /** Decide attention icon vs normal icon, and the badge (FR-ATT-01…03). */
+    _present(size, scale) {
+        const {status, attentionIcon} = this._icons;
+        let attentionSource = null;
+        if (status === 'NeedsAttention')
+            attentionSource = this._chooseSource(attentionIcon, size, scale);
+        const attentionIconUsable = attentionSource !== null &&
+            attentionSource.kind !== 'none' && attentionSource.kind !== 'fallback';
+        return {...attentionPresentation({status, attentionIconUsable}), attentionSource};
+    }
+
+    _updateBadge(badge, iconSize) {
+        // Only the dot is drawn for now; the numeric badge arrives in phase 4.
+        const kind = badge.kind === BadgeKind.DOT ? BadgeKind.DOT : BadgeKind.NONE;
+        const size = Math.max(2, Math.round(iconSize * DOT_RATIO));
+        const current = this._badge;
+        if (current.kind !== kind) {
+            current.actor?.destroy();
+            current.actor = null;
+            current.kind = kind;
+            current.size = 0;
+            if (kind === BadgeKind.DOT) {
+                current.actor = new St.Widget({
+                    style_class: 'minimal-system-tray-attention-dot',
+                    x_align: Clutter.ActorAlign.END,
+                    y_align: Clutter.ActorAlign.START,
+                });
+                this._stack.add_child(current.actor);
+            }
+        }
+        if (current.actor) {
+            if (current.size !== size) {
+                current.actor.set_size(size, size);
+                current.size = size;
+            }
+            this._stack.set_child_above_sibling(current.actor, null);
+        }
+    }
+
+    _logIndicator(presentation) {
+        const indicator = indicatorName(presentation);
+        if (indicator === this._indicator)
+            return;
+        this._indicator = indicator;
+        this._log.info('attention indicator changed', {itemId: this._itemId, status: this._icons.status, indicator});
     }
 
     /** Read the theme icon size (actor units) and the resource scale. */

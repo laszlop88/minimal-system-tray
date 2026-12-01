@@ -219,13 +219,16 @@ application forward, including when its window is on another workspace.
 
 ### T-016: Attention indicator
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ATT-01 … FR-ATT-04, FR-CNT-10
 - **Acceptance criteria:**
   - Pure core rule (unit-tested): which icon to show (normal vs attention icon) and whether to show the red dot, for every status and icon combination.
   - `NeedsAttention` shows the application's attention icon when available, otherwise a small red dot in the icon corner, styled in `stylesheet.css` and sized relative to the icon.
   - The indicator updates immediately on `NewStatus` and disappears when the status changes back.
   - The badge position and API leave room for the numeric badge of phase 4 (one badge per icon).
+- **ADRs:** none (rendering per [0012](adr/0012-icon-rendering-st-icon-and-image-content.md))
+- **Commit:** `feat(ui): attention indicator (T-016)`
+- **Note:** the rule is `src/core/attentionIndicator.js`; an attention icon counts as available only when it resolves (a name not in any theme and no pixmap gets the dot). The dot is the badge slot in the icon's top-right corner (overlay stays bottom-right); a count will replace it in phase 4. Indicator changes are logged at INFO; the integration test drives dot → attention icon → none through the mock item.
 
 ### T-017: Click decision and SNI activation calls
 

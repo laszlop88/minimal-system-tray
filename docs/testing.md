@@ -112,7 +112,10 @@ failing immediately on `ERROR`. Next it runs a **discovery** pass: enable,
 start the mock SNI app (`tests/mocks/sni-item.js --id org.example.MockTray`),
 wait for `tray item added` and `tray icon shown`, disable and enable again
 while the mock keeps running (its icon is removed, then shown again exactly
-once), make the mock exit, wait for `tray item removed` and
+once), switch the mock to `NeedsAttention` (expect `attention indicator
+changed … indicator=dot`), give it a resolvable attention icon
+(`indicator=attention-icon`) and set it back to `Active` (`indicator=none`),
+make the mock exit, wait for `tray item removed` and
 `tray icon removed`, disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
 Afterwards it checks the shell log:
