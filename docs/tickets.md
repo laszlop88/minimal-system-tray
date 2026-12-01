@@ -232,12 +232,15 @@ application forward, including when its window is on another workspace.
 
 ### T-017: Click decision and SNI activation calls
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ACT-01 … FR-ACT-04, FR-ACT-06, NFR-TEST-02, NFR-TEST-03
 - **Acceptance criteria:**
   - Pure core decision function (unit-tested) for the four FR-ACT cases: has windows and not focused → raise; focused → `Activate`; no windows or unidentified → `Activate`; `Activate` failed → raise if it has windows, logged at WARN.
   - `StatusNotifierItemProxy` gains `activate(x, y)` and `secondaryActivate(x, y)` returning success or a described error.
   - D-Bus tests with the mock item: calls arrive with coordinates; the `failActivate` mock yields `UnknownMethod` handled as a failure, not an exception.
+- **ADRs:** none (the FR-ACT rules leave no alternatives)
+- **Commit:** `feat(core): click decision and SNI activation calls (T-017)`
+- **Note:** `src/core/clickActivation.js` has `decideClick`, `decideAfterActivateFailure` and `performClick`, which runs the whole sequence with injected `raise` / `activate` and returns the outcome (`raised` / `activated` / `fallback-raised` / `failed`); T-018 supplies the Shell side and logs the outcome. Coordinates are rounded and clamped to `int32`. A vanished item or a destroyed proxy gives a failed result, not an exception.
 
 ### T-018: Click handling in the panel
 

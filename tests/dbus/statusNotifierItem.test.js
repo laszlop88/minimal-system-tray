@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// StatusNotifierItemProxy (T-009): initial read and signal-driven updates
-// against the mock SNI item.
+// StatusNotifierItemProxy (T-009, T-017): initial read, signal-driven updates
+// and activation calls against the mock SNI item.
 
 import GLib from 'gi://GLib';
 
@@ -9,6 +9,7 @@ import {test, assert} from './lib/harness.js';
 import {captureLogger, sessionBus, waitUntil} from './lib/dbus.js';
 import {MockStatusNotifierItem, solidPixmap} from '../mocks/statusNotifierItem.js';
 import {StatusNotifierItemProxy} from '../../src/dbus/statusNotifierItem.js';
+import {Outcome, performClick} from '../../src/core/clickActivation.js';
 
 function sleep(ms) {
     return new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -141,4 +142,48 @@ test('item exiting during a refresh is handled quietly', () => withProxy({}, asy
     await sleep(200);
     assert.ok(!log.records.some(r => r.level === 'error'),
         JSON.stringify(log.records.filter(r => r.level === 'error').map(r => r.message)));
+}));
+
+// --- activation (T-017) -------------------------------------------------------------
+
+test('Activate and SecondaryActivate arrive with their coordinates', () => withProxy({}, async ({item, proxy}) => {
+    assert.deepEqual(await proxy.activate(120, 14), {ok: true});
+    assert.deepEqual(await proxy.secondaryActivate(-5, 3.6), {ok: true});
+    assert.deepEqual(item.calls.map(c => [c.method, c.args]), [['Activate', [120, 14]], ['SecondaryActivate', [-5, 4]]]);
+}));
+
+test('a failing Activate yields UnknownMethod as a result, not an exception', () => withProxy({failActivate: true},
+    async ({item, proxy}) => {
+        const result = await proxy.activate(1, 2);
+        assert.equal(result.ok, false);
+        assert.equal(result.dbusError, 'org.freedesktop.DBus.Error.UnknownMethod');
+        assert.ok(result.error?.message, 'error described'); // a GLib.Error, not a JS Error
+        assert.deepEqual(item.calls.map(c => c.method), ['Activate'], 'the call reached the item');
+    }));
+
+test('a failed Activate falls back to raising when the app has windows', () => withProxy({failActivate: true},
+    async ({proxy}) => {
+        const log = captureLogger();
+        const raised = [];
+        const outcome = await performClick({
+            app: {hasWindows: true, focused: true},
+            raise: () => raised.push(true),
+            activate: () => proxy.activate(0, 0),
+            logger: log,
+            context: {itemId: proxy.itemId},
+        });
+        assert.equal(outcome, Outcome.FALLBACK_RAISED);
+        assert.equal(raised.length, 1);
+        const warn = log.records.find(r => r.level === 'warn');
+        assert.equal(warn.context.dbusError, 'org.freedesktop.DBus.Error.UnknownMethod');
+    }));
+
+test('Activate on a vanished item or a destroyed proxy is a failed result', () => withProxy({}, async ({item, proxy}) => {
+    item.stop();
+    await sleep(50);
+    const gone = await proxy.activate(0, 0);
+    assert.equal(gone.ok, false);
+    assert.ok(gone.error?.message, 'error described');
+    proxy.destroy();
+    assert.equal((await proxy.activate(0, 0)).ok, false);
 }));

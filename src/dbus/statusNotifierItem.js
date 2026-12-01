@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Client side of one org.kde.StatusNotifierItem (FR-ICON-02…06, FR-ATT-01).
+// Client side of one org.kde.StatusNotifierItem (FR-ICON-02…06, FR-ATT-01,
+// FR-ACT-02…04).
 //
 // Reads all properties once, then follows the New* signals. Signals that
 // arrive together are coalesced into a single refresh on the next idle. If
@@ -8,6 +9,10 @@
 // to the received signals are read one by one instead. The raw values are
 // normalized by src/core/statusNotifierState.js; consumers receive the
 // normalized state and the list of changed keys.
+//
+// activate() / secondaryActivate() call the item's methods and resolve to a
+// result object instead of rejecting, so a failing item (UnknownMethod,
+// timeout, vanished name) is an ordinary outcome for the click logic.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -90,6 +95,28 @@ export class StatusNotifierItemProxy {
         return this._state;
     }
 
+    /**
+     * Call SNI Activate(x, y) (FR-ACT-02, FR-ACT-03).
+     *
+     * @param {number} x screen x of the click
+     * @param {number} y screen y of the click
+     * @returns {Promise<{ok: boolean, error?: Error, dbusError?: string}>} result
+     */
+    activate(x, y) {
+        return this._callItem('Activate', x, y);
+    }
+
+    /**
+     * Call SNI SecondaryActivate(x, y).
+     *
+     * @param {number} x screen x of the click
+     * @param {number} y screen y of the click
+     * @returns {Promise<{ok: boolean, error?: Error, dbusError?: string}>} result
+     */
+    secondaryActivate(x, y) {
+        return this._callItem('SecondaryActivate', x, y);
+    }
+
     /** Unsubscribe, cancel pending work and forget the state. */
     destroy() {
         if (this._destroyed)
@@ -170,7 +197,30 @@ export class StatusNotifierItemProxy {
         }
     }
 
-    // --- D-Bus reads -------------------------------------------------------------
+    // --- D-Bus calls -------------------------------------------------------------
+
+    _callItem(method, x, y) {
+        const coords = [x, y].map(v => Number.isFinite(v) ? Math.max(-2147483648, Math.min(2147483647, Math.round(v))) : 0);
+        if (this._destroyed)
+            return Promise.resolve({ok: false, error: new Error(`${method}: item proxy destroyed`)});
+        return new Promise(resolve => {
+            this._connection.call(this._busName, this._objectPath, SNI_INTERFACE, method,
+                new GLib.Variant('(ii)', coords), null, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS,
+                null, (conn, res) => {
+                    try {
+                        conn.call_finish(res);
+                        this._log.debug(() => `${method}(${coords.join(', ')}) on ${this.itemId} ok`);
+                        resolve({ok: true});
+                    } catch (error) {
+                        const dbusError = Gio.DBusError.is_remote_error(error)
+                            ? Gio.DBusError.get_remote_error(error) ?? undefined
+                            : undefined;
+                        this._log.debug(() => `${method} on ${this.itemId} failed: ${dbusError ?? error.message}`);
+                        resolve({ok: false, error, dbusError});
+                    }
+                });
+        });
+    }
 
     _call(method, params, replyType) {
         return new Promise((resolve, reject) => {

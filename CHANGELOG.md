@@ -77,5 +77,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   back. A pure rule decides icon and badge, with one badge slot per icon that
   the numeric badge of phase 4 will take over. The integration test checks
   dot, attention icon and clearing.
+- Click decision and SNI activation calls (T-017): a pure rule raises an
+  unfocused application that has windows, calls SNI `Activate(x, y)` when it
+  is focused, has no windows or is unidentified, and falls back to raising
+  (with a WARN) when `Activate()` fails. `StatusNotifierItemProxy` gains
+  `activate(x, y)` and `secondaryActivate(x, y)`, which resolve to a result
+  (including the remote D-Bus error name) instead of throwing. Not yet wired
+  to clicks.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
