@@ -12,6 +12,8 @@
 //                                      │  └─ ApplicationIdentityResolver
 //                                      │        ├─ ProcessInfo (/proc, bus PIDs)
 //                                      │        └─ Shell app lookups
+//
+//   TrayIcon ──click──▶ AppActivation ──▶ raise (Shell.App) or TrayManager.activateItem ──▶ Activate(x, y)
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -27,6 +29,7 @@ import {TrayManager} from './src/core/trayManager.js';
 import {StatusNotifierItemProxy} from './src/dbus/statusNotifierItem.js';
 import {StatusNotifierWatcher} from './src/dbus/statusNotifierWatcher.js';
 import {ProcessInfo} from './src/system/processInfo.js';
+import {AppActivation} from './src/ui/appActivation.js';
 import {PanelPlacement} from './src/ui/panelPlacement.js';
 import {createShellApps} from './src/ui/shellApps.js';
 import {TrayIcon} from './src/ui/trayIcon.js';
@@ -67,9 +70,19 @@ export default class MinimalSystemTrayExtension extends Extension {
         const defaultIconTheme = new St.IconTheme();
         const iconLogger = createLogger('TrayIcon');
         let trayManager = null;
+        const activation = new AppActivation({
+            logger: createLogger('AppActivation'),
+            entryFor: itemId => trayManager?.entry(itemId) ?? null,
+            activateItem: (itemId, x, y) => trayManager.activateItem(itemId, x, y),
+            onClicked: () => {}, // phase 4: clear the app's notification count (FR-ACT-07)
+        });
+        this._tracker.add('app activation', () => activation.destroy());
         const binder = new TrayIconBinder({
             createIcon: ({itemId, index}) => {
-                const icon = new TrayIcon({logger: iconLogger, defaultIconTheme, itemId});
+                const icon = new TrayIcon({
+                    logger: iconLogger, defaultIconTheme, itemId,
+                    onClicked: actor => activation.click(itemId, actor),
+                });
                 placement.container.insert_child_at_index(icon.actor, index);
                 return icon;
             },

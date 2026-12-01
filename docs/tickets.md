@@ -244,13 +244,16 @@ application forward, including when its window is on another workspace.
 
 ### T-018: Click handling in the panel
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ACT-01 … FR-ACT-05, FR-ACT-07 (hook only), NFR-LOG-05
 - **Acceptance criteria:**
   - `src/ui/appActivation.js` executes the T-017 decision: raise and focus through `Shell.App.activate()` (switching workspace if needed) or call `Activate(x, y)` with the icon's screen position.
   - Any panel grab or open menu is released before activating, so the raised window gets keyboard focus.
   - Each click is logged with the outcome (`raised` / `activated` / `fallback-raised` / `failed`) and the desktop ID.
   - A hook for clearing notification counts on click is in place for phase 4 (no-op until then).
+- **ADRs:** none (decision per T-017; the one non-public API use is documented in `src/ui/appActivation.js`)
+- **Commit:** `feat(ui): click handling in the panel (T-018)`
+- **Note:** the icon is now an `St.Button` (primary button only), which ends its own press grab before `clicked`; an open panel menu is closed through `Main.panel.menuManager.activeMenu` (the only non-public API here). The application is the running `Shell.App` whose ID matches the canonical desktop ID case-insensitively; one that is not running has no windows and gets `Activate()`. `TrayManager` gains `entry(itemId)` and `activateItem(itemId, x, y)`. The real click path is exercised by the T-019 integration test; here, the extension was checked to load and run in the headless shell.
 
 ### T-019: GTK test application
 

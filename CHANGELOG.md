@@ -84,5 +84,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `activate(x, y)` and `secondaryActivate(x, y)`, which resolve to a result
   (including the remote D-Bus error name) instead of throwing. Not yet wired
   to clicks.
+- Click handling in the panel (T-018): a primary click on a tray icon closes
+  any open panel menu, then raises and focuses the application's most recent
+  window through `Shell.App.activate()` (switching workspace, leaving the
+  overview) or calls `Activate(x, y)` at the icon's screen position, per the
+  T-017 rule. Each click is logged with its outcome (`raised`, `activated`,
+  `fallback-raised`, `failed`) and the desktop ID. A no-op hook is in place
+  for clearing notification counts in phase 4.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

@@ -43,6 +43,35 @@ export class TrayManager {
     }
 
     /**
+     * @param {string} itemId item ID
+     * @returns {object|null} the published entry, or null
+     */
+    entry(itemId) {
+        const entry = this._records.get(itemId)?.entry;
+        return entry ? {...entry} : null;
+    }
+
+    /**
+     * Call SNI Activate(x, y) on a published item (FR-ACT-02, FR-ACT-03).
+     *
+     * @param {string} itemId item ID
+     * @param {number} x screen x
+     * @param {number} y screen y
+     * @returns {Promise<{ok: boolean, error?: Error, dbusError?: string}>}
+     *   result; never rejects
+     */
+    async activateItem(itemId, x, y) {
+        const record = this._records.get(itemId);
+        if (this._destroyed || !record?.entry || !record.proxy)
+            return {ok: false, error: new Error('no such tray item')};
+        try {
+            return await record.proxy.activate(x, y);
+        } catch (error) {
+            return {ok: false, error};
+        }
+    }
+
+    /**
      * A new item was registered with the watcher.
      *
      * @param {{id: string, busName: string, objectPath: string}} item item

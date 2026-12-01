@@ -43,6 +43,13 @@ function setup({inits = {}, failing = new Set(), identityFor = () => ({desktopId
                 destroy() {
                     this.destroyed = true;
                 },
+                activations: [],
+                activate(x, y) {
+                    this.activations.push([x, y]);
+                    if (failing.has(`activate:${busName}`))
+                        throw new Error('proxy broke');
+                    return Promise.resolve({ok: true});
+                },
             };
             proxies.push(proxy);
             return proxy;
@@ -182,4 +189,28 @@ test('entries() returns copies', async () => {
     await manager.itemAdded(item(1));
     manager.entries()[0].desktopId = 'mutated';
     assert.equal(manager.entries()[0].desktopId, 'org.example.chat');
+});
+
+test('entry() returns a copy of a published entry only', async () => {
+    const {manager} = setup();
+    await manager.itemAdded(item(1));
+    const e = manager.entry(item(1).id);
+    assert.equal(e.desktopId, 'org.example.chat');
+    e.desktopId = 'changed';
+    assert.equal(manager.entry(item(1).id).desktopId, 'org.example.chat');
+    assert.equal(manager.entry('nope'), null);
+});
+
+test('activateItem() forwards to the proxy and never rejects', async () => {
+    const {manager, proxies} = setup({failing: new Set(['activate::1.2'])});
+    await manager.itemAdded(item(1));
+    await manager.itemAdded(item(2));
+    assert.deepEqual(await manager.activateItem(item(1).id, 10, 20), {ok: true});
+    assert.deepEqual(proxies[0].activations, [[10, 20]]);
+    const broken = await manager.activateItem(item(2).id, 0, 0);
+    assert.equal(broken.ok, false);
+    assert.equal((await manager.activateItem('unknown', 0, 0)).ok, false);
+    manager.destroy();
+    assert.equal((await manager.activateItem(item(1).id, 0, 0)).ok, false);
+    assert.equal(proxies[0].activations.length, 1);
 });

@@ -3,7 +3,7 @@
 // One tray icon in the panel (FR-ICON-01…05, FR-ICON-07…09, FR-ATT-01…04,
 // NFR-PERF-02, ADR 0012).
 //
-//   St.Bin .panel-button .minimal-system-tray-icon     (hover highlight)
+//   St.Button .panel-button .minimal-system-tray-icon  (hover highlight, primary click)
 //   └─ St.Widget .system-status-icon, BinLayout        (theme icon-size, padding)
 //      ├─ main:    St.Icon (theme name / file)  or  St.Widget + St.ImageContent (pixmap)
 //      ├─ overlay: same, bottom-right, OVERLAY_RATIO of the icon size
@@ -56,8 +56,9 @@ export class TrayIcon {
      * @param {object} options.logger logger (category TrayIcon)
      * @param {St.IconTheme} options.defaultIconTheme shared default theme
      * @param {string} [options.itemId] for logs only
+     * @param {Function} [options.onClicked] (actor) on a primary click
      */
-    constructor({logger, defaultIconTheme, itemId = ''}) {
+    constructor({logger, defaultIconTheme, itemId = '', onClicked}) {
         this._log = logger;
         this._defaultTheme = defaultIconTheme;
         this._itemId = itemId;
@@ -79,13 +80,24 @@ export class TrayIcon {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this.actor = new St.Bin({
+        this.actor = new St.Button({
             style_class: 'panel-button minimal-system-tray-icon',
+            button_mask: St.ButtonMask.ONE,
             reactive: true,
             track_hover: true,
             y_align: Clutter.ActorAlign.FILL,
             child: this._stack,
         });
+        // St.Button ends its own press grab before emitting `clicked`.
+        if (onClicked) {
+            this.actor.connect('clicked', () => {
+                try {
+                    onClicked(this.actor);
+                } catch (error) {
+                    this._log.error('click handler failed', {operation: 'click', itemId: this._itemId, error});
+                }
+            });
+        }
 
         // The theme node (icon-size) and resource scale are known only once
         // the actor is on stage; both can change later (text scaling, moving
