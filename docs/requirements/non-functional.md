@@ -47,7 +47,7 @@ Stable IDs as in [functional.md](functional.md). These apply to every change.
 | NFR-LOG-02 | Output goes to the GNOME Shell journal through GJS logging facilities. No log files and no external logging service. |
 | NFR-LOG-03 | Levels: DEBUG, INFO, WARN, ERROR. INFO is the level in use; there is no user-facing switch for DEBUG (developers may change the level in code while debugging). |
 | NFR-LOG-04 | Every message carries the prefix `[minimal-system-tray]` and a category from: Extension, TrayManager, PanelPlacement, AppActivation, AppIdentity, SNIWatcher, SNIItem, LauncherEntry, NotificationManager, NotificationCounter, TrayIcon. |
-| NFR-LOG-05 | Significant events are logged: init/shutdown; D-Bus service registration; item registration/removal; property retrieval; identity resolution and the step that succeeded; icon creation/removal; activation (raised vs `Activate()`); icon/attention changes; LauncherEntry updates and sender loss; notification arrival/replacement/dismissal and association; panel integration/cleanup; D-Bus connection changes. |
+| NFR-LOG-05 | Significant events are logged: init/shutdown; D-Bus service registration; item registration/removal; property retrieval; identity resolution and the step that succeeded; icon creation/removal; activation (raised vs `Activate()`); icon/attention changes; notification arrival and association; notification dot set and cleared; panel integration/cleanup; D-Bus connection changes. |
 | NFR-LOG-06 | High-frequency protocol events (property updates and similar) are DEBUG only. |
 | NFR-LOG-07 | Caught errors are logged with: message, type/name, stack, module, operation, and where available application ID, D-Bus service and object path, PID, GLib error domain and code. Both JS exceptions and GLib/Gio errors are supported. |
 | NFR-LOG-08 | Errors are never silently swallowed. Recoverable errors are logged and handled without disabling the extension. |
@@ -68,15 +68,15 @@ Stable IDs as in [functional.md](functional.md). These apply to every change.
 |---|---|
 | NFR-REL-01 | Handle applications starting, stopping, crashing and restarting. |
 | NFR-REL-02 | Handle D-Bus disconnections and registration failures gracefully. |
-| NFR-REL-03 | Handle missing icons and malformed or incomplete SNI, notification and LauncherEntry data. |
+| NFR-REL-03 | Handle missing icons and malformed or incomplete SNI and notification data. |
 | NFR-REL-04 | Handle processes that exit during identity resolution. |
-| NFR-REL-05 | No duplicate indicators and no duplicate notification counting. |
+| NFR-REL-05 | No duplicate indicators and no duplicate dots. |
 
 ## NFR-ARCH: Architecture and maintainability
 
 | ID | Requirement |
 |---|---|
-| NFR-ARCH-01 | Three separated layers: **core** (`src/core`: state, registry, identity, counters; pure JavaScript), **D-Bus** (`src/dbus`), **GNOME Shell UI** (`src/ui`), plus **system** access (`src/system`, for example `/proc`). |
+| NFR-ARCH-01 | Three separated layers: **core** (`src/core`: state, registry, identity, notification dots; pure JavaScript), **D-Bus** (`src/dbus`), **GNOME Shell UI** (`src/ui`), plus **system** access (`src/system`, for example `/proc`). |
 | NFR-ARCH-02 | `src/core` and `logger.js` must not import `gi://` or GNOME Shell modules (ADR 0006, enforced by ESLint). Their dependencies are injected. |
 | NFR-ARCH-03 | D-Bus details do not leak into the UI; the UI consumes normalized indicator state. |
 | NFR-ARCH-04 | Every use of non-public GNOME Shell API is isolated in one module and documented. |
@@ -90,12 +90,12 @@ Stable IDs as in [functional.md](functional.md). These apply to every change.
 | ID | Requirement |
 |---|---|
 | NFR-TEST-01 | Testing never requires restarting or using the primary desktop session. |
-| NFR-TEST-02 | **Unit tests** (Node, `node:test`) cover core logic without GNOME Shell or a graphical session: registration/removal, duplicates, counters, replacement/dismissal, count priority, `9+` capping, SNI parsing, state transitions, identity resolution on a fake `/proc` tree (host `app-gnome-*`, Flatpak cgroup and `.flatpak-info`, Snap, parent-process walk, `Id`/`Title` fallback), the activation decision for every FR-ACT case, notification association, error handling, logging. |
-| NFR-TEST-03 | **D-Bus tests** (gjs under `dbus-run-session`, private bus) with mock services cover: SNI register/unregister, multiple applications, property and icon changes, attention changes, activation including `Activate()` failure, LauncherEntry updates / `count-visible` / sender loss, disconnections, restarts, invalid properties, notification arrival/dismissal. |
-| NFR-TEST-04 | **Integration tests** run in a nested (headless or devkit) GNOME Shell: init/shutdown, panel placement before Quick Settings, rendering, attention and count badges, raising a window on another workspace, dynamic updates, cleanup, repeated enable/disable. |
-| NFR-TEST-05 | A standalone GTK mock SNI application simulates registration, icon/status changes, attention, activation (including ignoring `Activate()`), LauncherEntry counts and multiple indicators. |
+| NFR-TEST-02 | **Unit tests** (Node, `node:test`) cover core logic without GNOME Shell or a graphical session: registration/removal, duplicates, notification dot set/clear rules, SNI parsing, state transitions, identity resolution on a fake `/proc` tree (host `app-gnome-*`, Flatpak cgroup and `.flatpak-info`, Snap, parent-process walk, `Id`/`Title` fallback), the activation decision for every FR-ACT case, notification association, error handling, logging. |
+| NFR-TEST-03 | **D-Bus tests** (gjs under `dbus-run-session`, private bus) with mock services cover: SNI register/unregister, multiple applications, property and icon changes, attention changes, activation including `Activate()` failure, disconnections, restarts, invalid properties, notification arrival. |
+| NFR-TEST-04 | **Integration tests** run in a nested (headless or devkit) GNOME Shell: init/shutdown, panel placement before Quick Settings, rendering, attention and notification dots, raising a window on another workspace, dynamic updates, cleanup, repeated enable/disable. |
+| NFR-TEST-05 | A standalone GTK mock SNI application simulates registration, icon/status changes, attention, activation (including ignoring `Activate()`), notifications and multiple indicators. |
 | NFR-TEST-06 | Lint, unit and D-Bus tests run with one command (`make check`), which must pass before every commit (ADR 0008). |
-| NFR-TEST-07 | Before release, real applications are tested and the results recorded: resolved desktop ID and resolution step, raising from another workspace, LauncherEntry support, notification route and ID. |
+| NFR-TEST-07 | Before release, real applications are tested and the results recorded: resolved desktop ID and resolution step, raising from another workspace, notification route and ID. |
 
 ## NFR-RELP: Release and versioning
 

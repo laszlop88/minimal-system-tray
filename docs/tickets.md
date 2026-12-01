@@ -271,8 +271,50 @@ application forward, including when its window is on another workspace.
 
 ---
 
-## Phase 4: Counts
-LauncherEntry, notification observation, badge priority, click-to-clear.
+## Phase 4: Notification dot
+
+Scope simplified on 2026-12-01: instead of counts (FR-CNT, deferred to T-024
+after the release), a red dot marks an application that sent a notification
+since it was last opened (FR-NDOT).
+
+Exit criteria: a notification for a tray application that is not focused
+puts the red dot on its icon, and the dot disappears when the application is
+opened; covered by unit and integration tests.
+
+### T-020: Notification observation strategy
+
+- **Status:** todo
+- **Covers:** FR-NOTIF-01 … FR-NOTIF-03, FR-NOTIF-06, FR-ID-04
+- **Acceptance criteria:**
+  - ADR, based on a spike in the headless GNOME Shell 51, deciding how notification *arrivals* are observed (Shell message tray signals preferred, alternatives compared) and which non-public API that relies on.
+  - The spike checks the `org.freedesktop.Notifications`, `org.gtk.Notifications` and portal routes, and records what identifies the application on each (desktop-entry hint, application ID, sender).
+  - The decision states what is read from a notification (no content) and how the observer is released on disable.
+
+### T-021: Notification dot rules
+
+- **Status:** todo
+- **Covers:** FR-NDOT-01 … FR-NDOT-05, FR-ATT-03, NFR-PRIV-01
+- **Acceptance criteria:**
+  - Pure core state (unit-tested): per canonical desktop ID, set on arrival unless the application is focused, cleared when it gets focus, forgotten when its last tray item goes; notifications for applications without a tray item are ignored.
+  - The T-016 presentation rule shows the dot for attention-without-icon *or* an unseen notification; still one dot per icon.
+  - Tray entries carry the flag so only the affected icon is updated.
+
+### T-022: Notification observer and focus wiring
+
+- **Status:** todo
+- **Covers:** FR-NOTIF-01 … FR-NOTIF-04, FR-ID-04, FR-NDOT-01 … FR-NDOT-03, FR-ACT-07, FR-LIFE-02, NFR-LOG-05, NFR-PRIV-04
+- **Acceptance criteria:**
+  - One module (per the T-020 ADR) observes arrivals and resolves each notification to a canonical desktop ID (hint / app ID, else the sender through FR-ID); it is the only place touching Shell notification internals.
+  - Focus changes (`Shell.WindowTracker` `focus-app`) clear the dot; this also covers the click hook of T-018.
+  - Arrival, association and dot set/clear are logged with IDs only, never content; everything is released on disable.
+
+### T-023: Notification dot tests with the GTK test app
+
+- **Status:** todo
+- **Covers:** NFR-TEST-04, NFR-TEST-05, FR-NDOT-01 … FR-NDOT-03
+- **Acceptance criteria:**
+  - The GTK test app can send notifications through the routes the ADR supports (window buttons and a command-line option), with placeholder text only.
+  - Integration test: a notification while the app is not focused shows the dot; focusing the app (tray click) removes it; a notification while focused shows no dot; dots are gone after disable.
 
 ## Phase 5: Polish
 Spacing, badges, overlays, scaling, cleanup verification.
@@ -282,3 +324,18 @@ Real applications (host, Flatpak, Snap), restarts, disconnects, compatibility no
 
 ## Phase 7: Release
 Packaging verification, documentation, first GitHub release.
+
+---
+
+## After release
+
+Not picked before Phase 7 is complete.
+
+### T-024: Notification and LauncherEntry counts
+
+- **Status:** todo (after release)
+- **Covers:** FUT-CNT (FR-CNT-01 … FR-CNT-11)
+- **Acceptance criteria:**
+  - Numeric badges replace the notification dot: LauncherEntry count first, then the count of outstanding notifications, then the attention dot; `9+` above 9.
+  - Notification counting follows arrival, replacement and dismissal; a click clears notification counts only, never LauncherEntry counts.
+  - Requirements re-checked against how the FR-NDOT dot was received before starting; detailed into smaller tickets at that point.

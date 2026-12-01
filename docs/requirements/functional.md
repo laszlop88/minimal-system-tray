@@ -16,8 +16,8 @@ in the top panel:
 - shows every application that publishes a StatusNotifierItem (SNI),
 - brings the application forward reliably when its icon is clicked,
 - shows when an application needs attention,
-- shows unread counts that applications publish, and otherwise a lightweight
-  count of outstanding desktop notifications.
+- marks an application that sent a desktop notification since it was last
+  opened with a small red dot.
 
 It is not a notification manager, launcher, messaging client or replacement for
 any part of GNOME Shell.
@@ -71,7 +71,7 @@ Left-click first resolves the indicator to its application (FR-ID), then:
 | FR-ACT-04 | If `Activate()` fails with a D-Bus error, fall back to FR-ACT-01 when the application has windows, and log the failure at WARN. |
 | FR-ACT-05 | Any panel grab must be released before activating, so the raised window can take keyboard focus. |
 | FR-ACT-06 | Activation must work independently per indicator and require no launch commands. |
-| FR-ACT-07 | A click also clears that application's notification-based count (FR-CNT-08). |
+| FR-ACT-07 | Opening the application, by a click or any other way, clears its notification dot (FR-NDOT-03). |
 | FR-ACT-08 | Middle-click and scroll may be added later; they are not required. |
 
 ## FR-ATT: Attention state
@@ -80,10 +80,29 @@ Left-click first resolves the indicator to its application (FR-ID), then:
 |---|---|
 | FR-ATT-01 | The SNI statuses `Active`, `Passive` and `NeedsAttention` must be supported. `Active` and `Passive` show the normal icon. |
 | FR-ATT-02 | On `NeedsAttention`, the application's attention icon must be preferred when available. |
-| FR-ATT-03 | On `NeedsAttention` without a numeric badge, a small red dot must be shown in the icon's corner. |
+| FR-ATT-03 | On `NeedsAttention` without a usable attention icon, a small red dot must be shown in the icon's corner. |
 | FR-ATT-04 | The attention indicator must be removed when the status changes, and every attention change must be reflected immediately after the corresponding D-Bus signal. |
 
-## FR-CNT: Unread and notification counts
+## FR-NDOT: Notification dot
+
+A deliberately simple stand-in for counts (FR-CNT, deferred): the dot means
+"a notification arrived since you last opened this application", nothing
+more. Decided 2026-12-01.
+
+| ID | Requirement |
+|---|---|
+| FR-NDOT-01 | When a desktop notification arrives for an application that has a tray icon and is not focused, a small red dot is shown on its icon (the same dot as FR-ATT-03). |
+| FR-NDOT-02 | A notification arriving while one of the application's windows has focus does not set the dot. |
+| FR-NDOT-03 | The dot disappears when the application is opened: any of its windows gets focus (tray click, Alt+Tab, overview, …). |
+| FR-NDOT-04 | The dot state is kept per canonical desktop ID, in memory only, and forgotten when the application's last tray item is removed. Notifications for applications without a tray item are ignored. |
+| FR-NDOT-05 | Each icon shows one dot at most: it is shown when FR-ATT-03 or FR-NDOT-01 applies. The dot must stay small and visually consistent with GNOME. |
+| FR-NDOT-06 | The extension never dismisses, modifies or reads out notifications; dismissing a notification in GNOME does not clear the dot, and the dot does not claim anything was read or unread. |
+
+## FR-CNT: Unread and notification counts (deferred)
+
+**Deferred to after the initial release** (FUT-CNT, ticket T-024); replaced
+for now by FR-NDOT. Kept here as the starting point for that work. FR-CNT-10
+(badge style) still applies to the dot through FR-NDOT-05.
 
 | ID | Requirement |
 |---|---|
@@ -108,6 +127,7 @@ Left-click first resolves the indicator to its application (FR-ID), then:
 | FR-NOTIF-03 | Notification observation must be isolated in one module, since GNOME Shell's notification internals are not a stable API. |
 | FR-NOTIF-04 | Notification data is supplementary; SNI remains the only source of tray indicators. |
 | FR-NOTIF-05 | The latest notification title and sender may be retained **in memory only**, for possible future UI. |
+| FR-NOTIF-06 | For FR-NDOT only the arrival of a notification and its application are needed; replacement and dismissal need not be tracked. |
 
 ## FR-ID: Application identity
 
@@ -151,7 +171,7 @@ Direction only; the actionable breakdown lives in `docs/tickets.md`.
 1. **Infrastructure**: skeleton, logging, test layers, install and packaging.
 2. **SNI discovery**: watcher/host, item properties, identity resolution, mock SNI application.
 3. **Tray UI**: panel placement, icons, activation, attention.
-4. **Counts**: LauncherEntry, notification observation, badge priority.
+4. **Notification dot**: notification observation, dot on arrival, cleared when the application is opened.
 5. **Polish**: spacing, badges, overlays, scaling, cleanup verification.
 6. **Compatibility**: real applications (host, Flatpak, Snap), restarts, disconnects.
 7. **Release**: packaging, documentation, first GitHub release.
@@ -160,11 +180,11 @@ Direction only; the actionable breakdown lives in `docs/tickets.md`.
 
 - Application-specific integrations of any kind: presence, unread counts read
   from an application's API or data, plugins, patches, launch commands.
-  (Generic LauncherEntry counts are in scope.)
 - DBusMenu, application context menus, submenus, media controls.
 - X11 sessions (permanently), XEmbed, legacy trays, applications without SNI.
 - Notification history, persistence, synchronization, replies, real unread
-  tracking beyond LauncherEntry, reading application databases.
+  tracking, reading application databases.
+- Numeric counts: LauncherEntry counts and notification counts (FUT-CNT).
 - A custom or replacement panel, replacing Quick Settings, custom panel height,
   user-configurable placement, custom themes, popovers, a tray management window.
 
@@ -172,6 +192,7 @@ Direction only; the actionable breakdown lives in `docs/tickets.md`.
 
 | ID | Idea |
 |---|---|
+| FUT-CNT | Numeric badges: LauncherEntry counts and outstanding-notification counts with priority, `9+` capping and click-to-clear (FR-CNT-01…11). Ticket T-024. |
 | FUT-MENU | DBusMenu support for native application menus; the most likely first addition after release. |
 | FUT-NOTIF | Richer notification presentation: avatars, latest sender/title, optional previews, popovers. |
 | FUT-ICON | Middle-click, scroll, attention animations, richer overlays, configurable spacing, optional hiding of `Passive` items, LauncherEntry `progress` / `urgent`. |

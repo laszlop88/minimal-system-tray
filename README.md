@@ -31,9 +31,10 @@ not replace any part of GNOME Shell.
   application lets it handle the click itself (for example hide to tray).
 - **Attention indicator:** a small red dot (or the application's attention
   icon) when an application requests attention.
-- **Unread badges:** the unread count an application publishes
-  (LauncherEntry), or otherwise the number of its outstanding desktop
-  notifications; shown up to `9+`. Clicking clears notification counts only.
+- **Notification dot:** a small red dot when an application sent a desktop
+  notification since you last opened it; it disappears when you open the
+  application. (Numeric unread counts are planned for after the first
+  release.)
 - **Correct application matching** for host, Flatpak, Snap and Electron
   applications.
 - **Private and light:** event-driven, no network access, no daemon, no
