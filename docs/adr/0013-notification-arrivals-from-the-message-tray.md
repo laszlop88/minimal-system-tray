@@ -1,6 +1,6 @@
 # 0013. Observe notification arrivals through the GNOME Shell message tray
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
 - **Related requirements:** FR-NOTIF-01, FR-NOTIF-02, FR-NOTIF-03, FR-NOTIF-04, FR-NOTIF-06, FR-ID-04, FR-NDOT-01, FR-NDOT-06, NFR-PRIV-01, NFR-PRIV-04, FR-LIFE-02
 - **Related tickets:** T-020, T-022
