@@ -167,8 +167,11 @@ windows and report focus), start the GTK test app on the test shell's Wayland
 display, start a second mock item next to it and check the **look** from
 the helper's `TrayGeometry` (round 30 px pills at scale 1, 2 px gaps, tray
 directly before Quick Settings, no `panel-button` frame; saved as
-`tray-geometry.json` with a `tray-scale-1.png` screenshot), stop the second
-item, move the GTK app's window to workspace 1 and go to workspace 0, click its icon
+`tray-geometry.json` with a `tray-scale-1.png` screenshot), check the
+**hover and pressed tints** (helper `SetIconState`, `SetColorScheme`,
+`SetOverview`; tints read back from the theme nodes) for the dark style, the
+light style and the light style in the overview, with a screenshot of each,
+stop the second item, move the GTK app's window to workspace 1 and go to workspace 0, click its icon
 (expect `outcome=raised`, the app focused and its workspace active), click
 again (`outcome=activated`, the app hides its window), click once more
 (`outcome=activated` with no window, the app shows it again). Then the

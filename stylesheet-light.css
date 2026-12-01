@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Light style variant (FR-ICON-12). GNOME Shell loads only one stylesheet per
+ * extension (stylesheet-light.css or stylesheet-dark.css by style, else
+ * stylesheet.css), so this one imports the shared rules and overrides only
+ * the tints. */
+@import url("stylesheet.css");
+
+#panel .minimal-system-tray-icon:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+#panel .minimal-system-tray-icon:active {
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+/* In the overview the panel is transparent over the dark overview background
+ * even in the light style (the theme then draws panel buttons light-on-dark),
+ * so the dark tints apply again. */
+#panel:overview .minimal-system-tray-icon:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+#panel:overview .minimal-system-tray-icon:active {
+    background-color: rgba(255, 255, 255, 0.18);
+}

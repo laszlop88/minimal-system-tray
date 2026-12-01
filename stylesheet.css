@@ -20,6 +20,19 @@
     background-color: transparent;
 }
 
+/* Hover and pressed feedback (FR-ICON-12): a subtle translucent tint of the
+ * whole pill, no border or shadow. These are the values for a dark panel,
+ * which is also the fallback; stylesheet-light.css overrides them for a light
+ * panel. GNOME Shell loads stylesheet-dark.css or stylesheet-light.css by
+ * style; both import this file. */
+#panel .minimal-system-tray-icon:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+#panel .minimal-system-tray-icon:active {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
 /* Icon size: 1.25 x the theme's panel status-icon size (1.091em), so 20 px at
  * the default font size, following the theme and text scaling. */
 #panel .minimal-system-tray-icon-stack {

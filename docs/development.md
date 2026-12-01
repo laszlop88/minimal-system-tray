@@ -34,7 +34,7 @@ quickly.
 ## Repository layout
 
 ```
-metadata.json  extension.js  stylesheet.css  logger.js   runtime entry points (repo root)
+metadata.json  extension.js  stylesheet*.css  logger.js   runtime entry points (repo root)
 src/core/      pure logic: no gi:// or Shell imports (ADR 0006)
 src/dbus/      D-Bus adapters (SNI, LauncherEntry, notifications)
 src/system/    /proc and process access

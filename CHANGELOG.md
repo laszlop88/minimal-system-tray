@@ -129,6 +129,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   panel icon size, without the theme's generic panel-button frame. The test
   helper reports tray geometry and saves a screenshot; the integration test
   checks pill size, gaps and placement.
+- Hover and pressed feedback (T-026): a subtle 10 % tint fills the pill on
+  hover and 18 % while pressed, white on a dark panel and black on a light
+  one; in the overview the panel is transparent over a dark background, so
+  the white tint applies in both styles. Ships `stylesheet-dark.css` and
+  `stylesheet-light.css`, which GNOME Shell swaps on a light/dark switch; both
+  import `stylesheet.css`.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

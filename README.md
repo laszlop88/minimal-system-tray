@@ -66,7 +66,7 @@ EXT_DIR=~/.local/share/gnome-shell/extensions/minimal-system-tray@laszlop88.gith
 
 rm -rf "$EXT_DIR"
 mkdir -p "$EXT_DIR"
-cp -r metadata.json extension.js stylesheet.css logger.js src "$EXT_DIR"/
+cp -r metadata.json extension.js stylesheet.css stylesheet-dark.css stylesheet-light.css logger.js src "$EXT_DIR"/
 ```
 
 From a checkout, `make install` does the same (it copies exactly these files).

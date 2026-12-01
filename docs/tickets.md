@@ -351,12 +351,15 @@ the visual checks.
 
 ### T-026: Hover and pressed feedback, light and dark
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-12
 - **Acceptance criteria:**
   - Hover fills the pill with 10 % white on a dark panel, 10 % black on a light panel; pressed is slightly stronger; no border or shadow.
   - Light and dark come from `stylesheet-dark.css` / `stylesheet-light.css`, which GNOME Shell loads per style variant; nothing is computed at runtime.
   - Verified with screenshots of hovered and pressed states in both variants (headless, by emitting hover and press through the test helper).
+- **ADRs:** none
+- **Commit:** `feat(ui): hover and pressed feedback for light and dark panels (T-026)`
+- **Note:** GNOME Shell loads one extension stylesheet (`stylesheet-<variant>.css`, else `stylesheet.css`) and reloads it on a style switch only if it is a variant file, so both `stylesheet-dark.css` and `stylesheet-light.css` exist and `@import` the shared `stylesheet.css` (St honours `@import`). The light theme draws the overview panel light-on-dark, so `#panel:overview` keeps the white tint. Pressed is 18 % (hover 10 %). The integration test reads the tints back from the theme nodes in dark, light and light-in-overview, and saves a screenshot of each.
 
 ### T-027: Scaling, overlay and dot legibility
 

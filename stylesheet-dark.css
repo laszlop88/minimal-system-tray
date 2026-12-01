@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Dark style variant (FR-ICON-12). stylesheet.css already holds the dark
+ * tints; this file exists because GNOME Shell reloads an extension's
+ * stylesheet on a light/dark switch only when the loaded file is a
+ * `-dark.css` / `-light.css` variant. */
+@import url("stylesheet.css");

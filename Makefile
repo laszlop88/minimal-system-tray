@@ -10,7 +10,7 @@ STAGE_DIR   := $(BUILD_DIR)/$(UUID)
 # Single source of truth for what ships in the extension (ADR 0007).
 # install, pack and the README's manual install all use exactly this list.
 # Add schemas/ here once the extension ships a GSettings schema.
-RUNTIME_FILES := metadata.json extension.js stylesheet.css logger.js src
+RUNTIME_FILES := metadata.json extension.js stylesheet.css stylesheet-dark.css stylesheet-light.css logger.js src
 
 # Hard time limits so a hung test fails fast instead of blocking (or blocking a commit).
 TEST_TIMEOUT        := 60

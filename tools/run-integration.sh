@@ -244,6 +244,44 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     [[ "$(helper ScreenshotTray "$(dirname "$log")/tray-scale-1.png")" == "(true,)" ]] ||
         fail "look: screenshot failed"
     echo "look: $look, screenshot tray-scale-1.png"
+
+    # Hover and pressed feedback (T-026, FR-ICON-12): icon 0 hovered, icon 1
+    # pressed, in the dark and the light style; the tints are read back from
+    # the theme nodes, screenshots kept for review.
+    tints() { # tints <variant>: check the hover / active backgrounds
+        local g; g=$(helper TrayGeometry)
+        node -e '
+            const raw = process.argv[1], variant = process.argv[2];
+            const g = JSON.parse(raw.slice(raw.indexOf("'"'"'") + 1, raw.lastIndexOf("'"'"'")));
+            const [hover, active] = g.icons.map(i => i.background);
+            const rgb = variant === "light" ? 0 : 255;
+            const isTint = c => c[0] === rgb && c[1] === rgb && c[2] === rgb;
+            const problems = [];
+            if (!isTint(hover) || hover[3] < 20 || hover[3] > 32) problems.push(`hover ${hover}`);
+            if (!isTint(active) || active[3] <= hover[3]) problems.push(`active ${active} not stronger than hover`);
+            console.log(problems.length ? problems.join("; ") : `ok hover=${hover} active=${active}`);
+        ' "$g" "$1"
+    }
+    [[ "$(helper SetOverview false)" == "(false,)" ]] || fail "hover: could not leave the overview"
+    helper SetIconState 0 hover >/dev/null
+    helper SetIconState 1 active >/dev/null
+    sleep 0.2
+    tint=$(tints dark); [[ "$tint" == ok* ]] || fail "hover (dark): $tint"
+    helper ScreenshotTray "$(dirname "$log")/tray-dark-hover-active.png" >/dev/null
+    [[ "$(helper SetColorScheme prefer-light)" == "('light',)" ]] || fail "hover: could not switch to the light style"
+    sleep 0.5
+    tint_light=$(tints light); [[ "$tint_light" == ok* ]] || fail "hover (light): $tint_light"
+    helper ScreenshotTray "$(dirname "$log")/tray-light-hover-active.png" >/dev/null
+    # Light style in the overview: transparent panel over a dark background.
+    [[ "$(helper SetOverview true)" == "(true,)" ]] || fail "hover: could not open the overview"
+    tint_overview=$(tints dark); [[ "$tint_overview" == ok* ]] || fail "hover (light, overview): $tint_overview"
+    helper ScreenshotTray "$(dirname "$log")/tray-light-overview-hover-active.png" >/dev/null
+    helper SetOverview false >/dev/null
+    helper SetColorScheme default >/dev/null
+    helper SetIconState 0 normal >/dev/null
+    helper SetIconState 1 normal >/dev/null
+    sleep 0.3
+    echo "hover: dark $tint; light $tint_light; light overview $tint_overview"
     echo quit >&5
     exec 5>&-
     wait "$second_pid" 2>/dev/null || true

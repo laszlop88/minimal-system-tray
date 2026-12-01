@@ -15,6 +15,13 @@
 //   TrayGeometry() -> s            JSON: panel height, scale, container and
 //                                  Quick Settings indices, icon boxes (logical px)
 //   ScreenshotTray(s path) -> b    PNG of the panel's right part
+//   SetIconState(i index, s state) -> b
+//                                  force `normal`, `hover` or `active` on an icon
+//   SetColorScheme(s scheme) -> s  set org.gnome.desktop.interface color-scheme
+//                                  (in-memory settings) and return the Shell's
+//                                  style variant
+//   SetOverview(b visible) -> b    show or hide the overview; returns the
+//                                  panel's :overview state once settled
 //
 // It reaches into the panel and Shell internals freely; that is acceptable
 // for a test helper and is why it lives outside the extension.
@@ -37,6 +44,9 @@ const IFACE = `<node><interface name="org.example.MstTestHelper">
   <method name="State"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
   <method name="TrayGeometry"><arg type="s" direction="out"/></method>
   <method name="ScreenshotTray"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
+  <method name="SetIconState"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
+  <method name="SetOverview"><arg type="b" direction="in"/><arg type="b" direction="out"/></method>
+  <method name="SetColorScheme"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>`;
 
 function trayContainer() {
@@ -109,6 +119,7 @@ export default class TestHelperExtension extends Extension {
                 ...box(icon, scale),
                 styleClasses: icon.get_style_class_name(),
                 iconSize: Math.round(icon.get_child().get_theme_node().get_length('icon-size') / scale),
+                background: (c => [c.red, c.green, c.blue, c.alpha])(icon.get_theme_node().get_background_color()),
             })),
         });
     }
@@ -129,6 +140,39 @@ export default class TestHelperExtension extends Extension {
             stream.close(null);
             invocation.return_value(new GLib.Variant('(b)', [ok]));
         });
+    }
+
+    SetIconState(index, state) {
+        const icon = trayIcons()[index];
+        if (!icon)
+            return false;
+        icon.track_hover = state === 'normal';
+        icon.hover = state === 'hover';
+        if (state === 'active')
+            icon.add_style_pseudo_class('active');
+        else
+            icon.remove_style_pseudo_class('active');
+        return true;
+    }
+
+    SetOverviewAsync([visible], invocation) {
+        if (visible)
+            Main.overview.show();
+        else
+            Main.overview.hide();
+        const settled = () => !Main.overview.animationInProgress && Main.overview.visible === visible;
+        const started = GLib.get_monotonic_time();
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            if (!settled() && GLib.get_monotonic_time() - started < 3_000_000)
+                return GLib.SOURCE_CONTINUE;
+            invocation.return_value(new GLib.Variant('(b)', [Main.panel.has_style_pseudo_class('overview')]));
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    SetColorScheme(scheme) {
+        new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_string('color-scheme', scheme);
+        return Main.getStyleVariant();
     }
 
     State(desktopFile) {
