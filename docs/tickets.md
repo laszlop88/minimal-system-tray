@@ -307,12 +307,15 @@ opened; covered by unit and integration tests.
 
 ### T-022: Notification observer and focus wiring
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-NOTIF-01 … FR-NOTIF-04, FR-ID-04, FR-NDOT-01 … FR-NDOT-03, FR-ACT-07, FR-LIFE-02, NFR-LOG-05, NFR-PRIV-04
 - **Acceptance criteria:**
   - One module (per the T-020 ADR) observes arrivals and resolves each notification to a canonical desktop ID (hint / app ID, else the sender through FR-ID); it is the only place touching Shell notification internals.
   - Focus changes (`Shell.WindowTracker` `focus-app`) clear the dot; this also covers the click hook of T-018.
   - Arrival, association and dot set/clear are logged with IDs only, never content; everything is released on disable.
+- **ADRs:** [0013](adr/0013-notification-arrivals-from-the-message-tray.md)
+- **Commit:** `feat(ui): notification observer and focus wiring (T-022)`
+- **Note:** the attribution rule is the pure `classifyArrival()` (unit-tested); the observer logs `notification arrived (appId, route, dot=set|already-set|focused|no-tray-item)`. The T-018 click hook placeholder is removed: a click that raises the app focuses it, which clears the dot. Checked to load and release in the headless shell; the end-to-end check is T-023.
 
 ### T-023: Notification dot tests with the GTK test app
 

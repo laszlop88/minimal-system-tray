@@ -14,6 +14,28 @@
 // Changes are reported through onChange(desktopId, hasDot), so the tray can
 // update only the affected icons.
 
+/**
+ * Which application a newly added notification belongs to, from the few
+ * facts the observer reads (ADR 0013). No notification content is involved.
+ *
+ * @param {object} facts facts
+ * @param {boolean} facts.acknowledged already acknowledged when added
+ *   (restored from a previous session)
+ * @param {string|null} facts.policyId the source's application policy ID, or
+ *   null for a source without an application (generic policy)
+ * @param {Function} facts.canonicalize (id) -> canonical desktop ID or null
+ * @returns {{appId: string|null, skip: string|null}} the application, or why
+ *   the notification is skipped (`acknowledged`, `unattributed`)
+ */
+export function classifyArrival({acknowledged, policyId, canonicalize}) {
+    if (acknowledged)
+        return {appId: null, skip: 'acknowledged'};
+    const appId = typeof policyId === 'string' ? canonicalize(policyId) : null;
+    if (!appId)
+        return {appId: null, skip: 'unattributed'};
+    return {appId, skip: null};
+}
+
 export class NotificationDots {
     /**
      * @param {object} options options

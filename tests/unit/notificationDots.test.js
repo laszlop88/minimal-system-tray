@@ -3,7 +3,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {NotificationDots} from '../../src/core/notificationDots.js';
+import {NotificationDots, classifyArrival} from '../../src/core/notificationDots.js';
+import {canonicalDesktopId} from '../../src/core/applicationIdentity.js';
 
 function setup({focused = null} = {}) {
     const changes = [];
@@ -118,4 +119,15 @@ test('logs carry the app ID only', () => {
     dots.focusChanged('chat');
     for (const r of records)
         assert.deepEqual(Object.keys(r.context).filter(k => !['appId', 'reason'].includes(k)), []);
+});
+
+test('arrivals are attributed by the policy ID only, canonicalized (ADR 0013)', () => {
+    const c = canonicalDesktopId;
+    assert.deepEqual(classifyArrival({acknowledged: false, policyId: 'org.Example.Chat', canonicalize: c}),
+        {appId: 'org.example.chat', skip: null});
+    assert.deepEqual(classifyArrival({acknowledged: true, policyId: 'org.example.chat', canonicalize: c}),
+        {appId: null, skip: 'acknowledged'});
+    for (const policyId of [null, undefined, '', 42])
+        assert.deepEqual(classifyArrival({acknowledged: false, policyId, canonicalize: c}),
+            {appId: null, skip: 'unattributed'}, String(policyId));
 });

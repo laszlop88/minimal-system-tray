@@ -13,7 +13,10 @@
 //                                      │        ├─ ProcessInfo (/proc, bus PIDs)
 //                                      │        └─ Shell app lookups
 //
-//   TrayIcon ──click──▶ AppActivation ──▶ raise (Shell.App) or TrayManager.activateItem ──▶ Activate(x, y)
+//   TrayIcon ──click──▶ AppActivation ──▶ raise (Main.activateWindow) or TrayManager.activateItem ──▶ Activate(x, y)
+//
+//   NotificationObserver ──arrival──▶ NotificationDots ──dot──▶ TrayManager.setNotificationDot ──▶ icons
+//   AppFocus ──focus──────────────────▶ NotificationDots (clears the dot, FR-NDOT-03)
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -24,12 +27,15 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {configureLogging, createLogger, resetLogging} from './logger.js';
 import {ApplicationIdentityResolver} from './src/core/applicationIdentity.js';
 import {CleanupTracker} from './src/core/cleanupTracker.js';
+import {NotificationDots} from './src/core/notificationDots.js';
 import {TrayIconBinder} from './src/core/trayIconBinder.js';
 import {TrayManager} from './src/core/trayManager.js';
 import {StatusNotifierItemProxy} from './src/dbus/statusNotifierItem.js';
 import {StatusNotifierWatcher} from './src/dbus/statusNotifierWatcher.js';
 import {ProcessInfo} from './src/system/processInfo.js';
 import {AppActivation} from './src/ui/appActivation.js';
+import {AppFocus} from './src/ui/appFocus.js';
+import {NotificationObserver} from './src/ui/notificationObserver.js';
 import {PanelPlacement} from './src/ui/panelPlacement.js';
 import {createShellApps} from './src/ui/shellApps.js';
 import {TrayIcon} from './src/ui/trayIcon.js';
@@ -74,7 +80,7 @@ export default class MinimalSystemTrayExtension extends Extension {
             logger: createLogger('AppActivation'),
             entryFor: itemId => trayManager?.entry(itemId) ?? null,
             activateItem: (itemId, x, y) => trayManager.activateItem(itemId, x, y),
-            onClicked: () => {}, // phase 4: clear the app's notification count (FR-ACT-07)
+            // FR-ACT-07: no click hook needed; the dot clears when the app gets focus.
         });
         this._tracker.add('app activation', () => activation.destroy());
         const binder = new TrayIconBinder({
@@ -106,11 +112,35 @@ export default class MinimalSystemTrayExtension extends Extension {
             }),
             identity,
             logger: createLogger('TrayManager'),
-            onEntryAdded: entry => binder.entryAdded(entry),
+            onEntryAdded: entry => {
+                binder.entryAdded(entry);
+                dots.trayItemAdded(entry.desktopId);
+            },
             onEntryChanged: (entry, keys) => binder.entryChanged(entry, keys),
-            onEntryRemoved: entry => binder.entryRemoved(entry),
+            onEntryRemoved: entry => {
+                binder.entryRemoved(entry);
+                dots.trayItemRemoved(entry.desktopId);
+            },
         });
         this._tracker.add('tray manager', () => trayManager.destroy());
+
+        // Notification dot (FR-NDOT, ADR 0013).
+        const notificationLogger = createLogger('NotificationManager');
+        let focus = null;
+        const dots = new NotificationDots({
+            isFocused: desktopId => focus?.focusedDesktopId() === desktopId,
+            onChange: (desktopId, hasDot) => trayManager.setNotificationDot(desktopId, hasDot),
+            logger: notificationLogger,
+        });
+        this._tracker.add('notification dots', () => dots.clear());
+        focus = new AppFocus({onFocusChanged: desktopId => dots.focusChanged(desktopId)});
+        this._tracker.add('focus tracking', () => focus.destroy());
+        const observer = new NotificationObserver({
+            logger: notificationLogger,
+            onArrival: desktopId => dots.notificationArrived(desktopId),
+        });
+        observer.start();
+        this._tracker.add('notification observer', () => observer.destroy());
 
         // Added last: released first, so removals flow through the manager.
         const watcher = new StatusNotifierWatcher({

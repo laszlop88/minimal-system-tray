@@ -110,5 +110,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shows the same red dot for attention-without-icon or an unseen
   notification, one dot at most. The unused numeric-count branch of the
   presentation rule is removed. Not yet fed by notifications (T-022).
+- Notification observer and focus wiring (T-022): `src/ui/notificationObserver.js`
+  follows GNOME Shell's message tray (ADR 0013) and reports each new
+  notification's application; `src/ui/appFocus.js` follows the focused
+  application. Together they set the red dot on a tray icon when its
+  application sends a notification while not focused, and clear it when the
+  application gets focus, whether through a tray click or any other way.
+  Only desktop IDs are logged.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
