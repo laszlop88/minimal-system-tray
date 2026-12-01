@@ -99,5 +99,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   click on the focused app reaches `Activate()`, and that a click with no
   window does too, driven by a test-only helper extension that is never
   shipped. Phase 3 complete.
+- ADR 0013 (T-020): notification arrivals are observed through GNOME Shell's
+  message tray (`source-added` / `notification-added`), identifying the
+  application only by the source's notification policy ID; no notification
+  content is read.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

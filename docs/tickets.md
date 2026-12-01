@@ -283,12 +283,15 @@ opened; covered by unit and integration tests.
 
 ### T-020: Notification observation strategy
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-NOTIF-01 … FR-NOTIF-03, FR-NOTIF-06, FR-ID-04
 - **Acceptance criteria:**
   - ADR, based on a spike in the headless GNOME Shell 51, deciding how notification *arrivals* are observed (Shell message tray signals preferred, alternatives compared) and which non-public API that relies on.
   - The spike checks the `org.freedesktop.Notifications`, `org.gtk.Notifications` and portal routes, and records what identifies the application on each (desktop-entry hint, application ID, sender).
   - The decision states what is read from a notification (no content) and how the observer is released on disable.
+- **ADRs:** [0013](adr/0013-notification-arrivals-from-the-message-tray.md)
+- **Commit:** `docs(adr): notification arrivals from the message tray (T-020)`
+- **Note:** spike in the headless GNOME Shell 51: fdo (with hint, and through the sender's window) and GTK routes give a `NotificationApplicationPolicy` with the desktop ID; unattributed fdo notifications get a generic policy and are ignored; portal from a host process yields nothing (no app ID), to be checked with a real Flatpak in phase 6. ADR left `Proposed` for the user's review (work continued on the user's go-ahead for phase 4).
 
 ### T-021: Notification dot rules
 
