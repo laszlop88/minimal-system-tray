@@ -14,20 +14,22 @@
 // with `input` from iconInput().
 // where `index` is the position among the icons shown at that moment.
 
-/** State keys that affect what an icon draws (status: FR-ATT-04). */
-export const ICON_KEYS = Object.freeze(['icon', 'attentionIcon', 'overlayIcon', 'iconThemePath', 'status']);
+/** Changed keys that affect what an icon draws (status: FR-ATT-04; notificationDot: FR-NDOT). */
+export const ICON_KEYS = Object.freeze(['icon', 'attentionIcon', 'overlayIcon', 'iconThemePath', 'status', 'notificationDot']);
 
 /**
- * @param {object} state normalized SNI state
+ * @param {object} entry tray entry
  * @returns {object} input for the view's setIcons()
  */
-export function iconInput(state) {
+export function iconInput(entry) {
+    const state = entry.state;
     return {
         icon: state.icon,
         attentionIcon: state.attentionIcon,
         overlayIcon: state.overlayIcon,
         iconThemePath: state.iconThemePath,
         status: state.status,
+        notificationDot: entry.notificationDot === true,
     };
 }
 
@@ -60,7 +62,7 @@ export class TrayIconBinder {
         try {
             view = this._createIcon({itemId: entry.itemId, index});
             this._icons.set(entry.itemId, view);
-            view.setIcons(iconInput(entry.state));
+            view.setIcons(iconInput(entry));
         } catch (error) {
             this._log.error('failed to show tray icon', {operation: 'entryAdded', itemId: entry.itemId, error});
             if (view)
@@ -79,7 +81,7 @@ export class TrayIconBinder {
         if (!view || !keys.some(k => ICON_KEYS.includes(k)))
             return;
         try {
-            view.setIcons(iconInput(entry.state));
+            view.setIcons(iconInput(entry));
         } catch (error) {
             this._log.error('failed to update tray icon', {operation: 'entryChanged', itemId: entry.itemId, error});
         }

@@ -103,5 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message tray (`source-added` / `notification-added`), identifying the
   application only by the source's notification policy ID; no notification
   content is read.
+- Notification dot rules (T-021): a pure per-application state sets the dot
+  when a notification arrives for an unfocused application that has a tray
+  item, clears it when the application gets focus, and forgets it when the
+  last tray item goes. Tray entries carry a `notificationDot` flag; the icon
+  shows the same red dot for attention-without-icon or an unseen
+  notification, one dot at most. The unused numeric-count branch of the
+  presentation rule is removed. Not yet fed by notifications (T-022).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.

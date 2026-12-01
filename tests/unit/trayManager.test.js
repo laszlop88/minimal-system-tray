@@ -72,7 +72,7 @@ test('an added item becomes an entry with its identity and state', async () => {
     const [entry] = manager.entries();
     assert.deepEqual(entry, {
         itemId: ':1.1/StatusNotifierItem', busName: ':1.1', objectPath: '/StatusNotifierItem',
-        desktopId: 'org.example.chat', identityStep: 'cgroup-app', state: {...STATE},
+        desktopId: 'org.example.chat', identityStep: 'cgroup-app', state: {...STATE}, notificationDot: false,
     });
     assert.equal(events[0][0], 'added');
     const info = records.find(r => r.message === 'tray item added');
@@ -213,4 +213,25 @@ test('activateItem() forwards to the proxy and never rejects', async () => {
     manager.destroy();
     assert.equal((await manager.activateItem(item(1).id, 0, 0)).ok, false);
     assert.equal(proxies[0].activations.length, 1);
+});
+
+test('setNotificationDot updates every entry of the app and emits only real changes', async () => {
+    const {manager, events} = setup({identityFor: busName => ({desktopId: busName === ':1.3' ? 'org.example.other' : 'org.example.chat', step: 'cgroup-app'})});
+    await manager.itemAdded(item(1));
+    await manager.itemAdded(item(2));
+    await manager.itemAdded(item(3));
+    assert.equal(manager.entry(item(1).id).notificationDot, false);
+    events.length = 0;
+    manager.setNotificationDot('org.example.chat', true);
+    manager.setNotificationDot('org.example.chat', true);
+    assert.deepEqual(events.map(e => [e[0], e[1], e[2]]), [
+        ['changed', item(1).id, ['notificationDot']],
+        ['changed', item(2).id, ['notificationDot']],
+    ]);
+    assert.equal(manager.entry(item(2).id).notificationDot, true);
+    assert.equal(manager.entry(item(3).id).notificationDot, false);
+    manager.setNotificationDot(null, true);
+    manager.destroy();
+    manager.setNotificationDot('org.example.chat', false);
+    assert.equal(events.length, 2);
 });

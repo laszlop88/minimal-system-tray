@@ -295,12 +295,15 @@ opened; covered by unit and integration tests.
 
 ### T-021: Notification dot rules
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-NDOT-01 … FR-NDOT-05, FR-ATT-03, NFR-PRIV-01
 - **Acceptance criteria:**
   - Pure core state (unit-tested): per canonical desktop ID, set on arrival unless the application is focused, cleared when it gets focus, forgotten when its last tray item goes; notifications for applications without a tray item are ignored.
   - The T-016 presentation rule shows the dot for attention-without-icon *or* an unseen notification; still one dot per icon.
   - Tray entries carry the flag so only the affected icon is updated.
+- **ADRs:** none
+- **Commit:** `feat(core): notification dot rules (T-021)`
+- **Note:** `src/core/notificationDots.js` (category NotificationManager) reports `(desktopId, hasDot)`; `TrayManager.setNotificationDot()` updates every entry of that application with the changed key `notificationDot`. The indicator log gains `dotReasons` (`attention`, `notification`). Wiring to real notifications and focus is T-022.
 
 ### T-022: Notification observer and focus wiring
 

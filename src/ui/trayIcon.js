@@ -8,12 +8,12 @@
 //      ├─ main:    St.Icon (theme name / file)  or  St.Widget + St.ImageContent (pixmap)
 //      ├─ overlay: same, bottom-right, OVERLAY_RATIO of the icon size
 //      └─ badge:   St.Widget .minimal-system-tray-attention-dot, top-right,
-//                  DOT_RATIO of the icon size (one badge per icon; the
-//                  numeric badge of phase 4 takes this slot)
+//                  DOT_RATIO of the icon size (one dot per icon)
 //
 // On NeedsAttention the attention icon replaces the main icon when it resolves;
-// otherwise the normal icon gets the dot (core/attentionIndicator.js). Each
-// change of indicator is logged at INFO.
+// otherwise the normal icon gets the dot. An unseen notification (FR-NDOT)
+// also shows the dot (core/attentionIndicator.js). Each change of indicator
+// is logged at INFO.
 //
 // The theme's `icon-size` for panel status icons decides the size; nothing is
 // hardcoded. Names are looked up first in a private St.IconTheme searching only
@@ -70,7 +70,7 @@ export class TrayIcon {
             overlay: {actor: null, source: null, size: 0, scale: 0},
         };
         this._badge = {actor: null, kind: BadgeKind.NONE, size: 0};
-        this._indicator = 'none';
+        this._indicator = 'none:';
         this._iconSize = 0;
         this._scale = 0;
 
@@ -116,14 +116,19 @@ export class TrayIcon {
      * @param {{name: string, pixmaps: object[]}} [icons.overlayIcon] overlay
      * @param {string} [icons.iconThemePath] the item's IconThemePath
      * @param {string} [icons.status] SNI status
+     * @param {boolean} [icons.notificationDot] unseen notification (FR-NDOT)
      */
-    setIcons({icon, attentionIcon = NO_ICON, overlayIcon = NO_ICON, iconThemePath = '', status = 'Active'}) {
+    setIcons({
+        icon, attentionIcon = NO_ICON, overlayIcon = NO_ICON, iconThemePath = '', status = 'Active',
+        notificationDot = false,
+    }) {
         this._icons = {
             icon: icon ?? NO_ICON,
             attentionIcon: attentionIcon ?? NO_ICON,
             overlayIcon: overlayIcon ?? NO_ICON,
             iconThemePath,
             status,
+            notificationDot,
         };
         this._render();
     }
@@ -176,18 +181,17 @@ export class TrayIcon {
 
     /** Decide attention icon vs normal icon, and the badge (FR-ATT-01…03). */
     _present(size, scale) {
-        const {status, attentionIcon} = this._icons;
+        const {status, attentionIcon, notificationDot} = this._icons;
         let attentionSource = null;
         if (status === 'NeedsAttention')
             attentionSource = this._chooseSource(attentionIcon, size, scale);
         const attentionIconUsable = attentionSource !== null &&
             attentionSource.kind !== 'none' && attentionSource.kind !== 'fallback';
-        return {...attentionPresentation({status, attentionIconUsable}), attentionSource};
+        return {...attentionPresentation({status, attentionIconUsable, notificationDot}), attentionSource};
     }
 
     _updateBadge(badge, iconSize) {
-        // Only the dot is drawn for now; the numeric badge arrives in phase 4.
-        const kind = badge.kind === BadgeKind.DOT ? BadgeKind.DOT : BadgeKind.NONE;
+        const kind = badge.kind;
         const size = Math.max(2, Math.round(iconSize * DOT_RATIO));
         const current = this._badge;
         if (current.kind !== kind) {
@@ -215,10 +219,14 @@ export class TrayIcon {
 
     _logIndicator(presentation) {
         const indicator = indicatorName(presentation);
-        if (indicator === this._indicator)
+        const reasons = presentation.badge.reasons.join(',') || undefined;
+        const key = `${indicator}:${reasons ?? ''}`;
+        if (key === this._indicator)
             return;
-        this._indicator = indicator;
-        this._log.info('attention indicator changed', {itemId: this._itemId, status: this._icons.status, indicator});
+        this._indicator = key;
+        this._log.info('attention indicator changed', {
+            itemId: this._itemId, status: this._icons.status, indicator, dotReasons: reasons,
+        });
     }
 
     /** Read the theme icon size (actor units) and the resource scale. */

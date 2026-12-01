@@ -5,7 +5,7 @@
 //
 // For each registered item: create an item proxy, read its properties,
 // resolve its application identity, then publish one normalized entry:
-//   {itemId, busName, objectPath, desktopId, identityStep, state}
+//   {itemId, busName, objectPath, desktopId, identityStep, state, notificationDot}
 // The UI (phase 3) consumes entries through the listener callbacks and never
 // sees D-Bus details (NFR-ARCH-03).
 //
@@ -72,6 +72,25 @@ export class TrayManager {
     }
 
     /**
+     * Show or hide the notification dot on every entry of an application
+     * (FR-NDOT). Emits `changed` with the key `notificationDot` for each
+     * entry whose flag actually changed.
+     *
+     * @param {string} desktopId canonical desktop ID
+     * @param {boolean} hasDot whether the dot is shown
+     */
+    setNotificationDot(desktopId, hasDot) {
+        if (this._destroyed || !desktopId)
+            return;
+        for (const record of this._records.values()) {
+            if (record.entry?.desktopId !== desktopId || record.entry.notificationDot === hasDot)
+                continue;
+            record.entry = {...record.entry, notificationDot: hasDot};
+            this._emit('changed', record.entry, ['notificationDot']);
+        }
+    }
+
+    /**
      * A new item was registered with the watcher.
      *
      * @param {{id: string, busName: string, objectPath: string}} item item
@@ -105,6 +124,7 @@ export class TrayManager {
                 desktopId: identity.desktopId,
                 identityStep: identity.step,
                 state: record.proxy.state ?? state,
+                notificationDot: false,
             };
         } catch (error) {
             if (this._isCurrent(record)) {

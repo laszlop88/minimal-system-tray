@@ -98,6 +98,15 @@ test('status and attention icon changes reach the view immediately (FR-ATT-04)',
         [['Active', ''], ['NeedsAttention', ''], ['NeedsAttention', 'att'], ['Active', '']]);
 });
 
+test('notification dot changes reach the view (FR-NDOT)', () => {
+    const {binder, panel} = setup({order: ['a']});
+    binder.entryAdded(entry('a'));
+    assert.equal(panel[0].calls[0].notificationDot, false);
+    binder.entryChanged({itemId: 'a', state: state('a'), notificationDot: true}, ['notificationDot']);
+    binder.entryChanged({itemId: 'a', state: state('a'), notificationDot: false}, ['notificationDot']);
+    assert.deepEqual(panel[0].calls.map(c => c.notificationDot), [false, true, false]);
+});
+
 test('changes for unknown entries are ignored', () => {
     const {binder} = setup();
     assert.doesNotThrow(() => binder.entryChanged(entry('z'), ['icon']));

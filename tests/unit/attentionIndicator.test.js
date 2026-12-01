@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 
 import {attentionPresentation, indicatorName} from '../../src/core/attentionIndicator.js';
 
-const NONE = {kind: 'none'};
-const DOT = {kind: 'dot'};
+const NONE = {kind: 'none', reasons: []};
+const dot = (...reasons) => ({kind: 'dot', reasons});
 
-test('Active and Passive show the normal icon and no badge, attention icon or not', () => {
+test('Active and Passive show the normal icon and no dot, attention icon or not', () => {
     for (const status of ['Active', 'Passive']) {
         for (const attentionIconUsable of [true, false]) {
             assert.deepEqual(attentionPresentation({status, attentionIconUsable}),
@@ -24,26 +24,26 @@ test('NeedsAttention prefers a usable attention icon, without a dot', () => {
 
 test('NeedsAttention without a usable attention icon shows the normal icon and a dot', () => {
     assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: false}),
-        {icon: 'normal', badge: DOT});
+        {icon: 'normal', badge: dot('attention')});
 });
 
-test('a count replaces the dot: one badge per icon', () => {
-    assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: false, count: 3}),
-        {icon: 'normal', badge: {kind: 'count', count: 3}});
-    assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: true, count: 12}),
-        {icon: 'attention', badge: {kind: 'count', count: 12}});
-});
-
-test('a count is shown for any status', () => {
+test('an unseen notification shows the dot for every status and icon (FR-NDOT-01)', () => {
     for (const status of ['Active', 'Passive'])
-        assert.deepEqual(attentionPresentation({status, attentionIconUsable: false, count: 1}).badge, {kind: 'count', count: 1});
+        assert.deepEqual(attentionPresentation({status, attentionIconUsable: false, notificationDot: true}),
+            {icon: 'normal', badge: dot('notification')});
+    assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: true, notificationDot: true}),
+        {icon: 'attention', badge: dot('notification')});
 });
 
-test('zero, negative and non-integer counts are no count', () => {
-    for (const count of [0, -1, 1.5, NaN, undefined, null, '3']) {
-        assert.deepEqual(attentionPresentation({status: 'Active', attentionIconUsable: false, count}).badge, NONE, String(count));
-        assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: false, count}).badge, DOT, String(count));
-    }
+test('attention and a notification still give one dot (FR-NDOT-05)', () => {
+    assert.deepEqual(attentionPresentation({status: 'NeedsAttention', attentionIconUsable: false, notificationDot: true}),
+        {icon: 'normal', badge: dot('attention', 'notification')});
+});
+
+test('only a literal true sets the notification dot', () => {
+    for (const notificationDot of [false, undefined, null, 1, 'yes'])
+        assert.deepEqual(attentionPresentation({status: 'Active', attentionIconUsable: false, notificationDot}).badge,
+            NONE, String(notificationDot));
 });
 
 test('an unknown status is treated like Active', () => {
@@ -53,6 +53,6 @@ test('an unknown status is treated like Active', () => {
 test('indicator names for logs', () => {
     assert.equal(indicatorName({icon: 'normal', badge: NONE}), 'none');
     assert.equal(indicatorName({icon: 'attention', badge: NONE}), 'attention-icon');
-    assert.equal(indicatorName({icon: 'normal', badge: DOT}), 'dot');
-    assert.equal(indicatorName({icon: 'attention', badge: {kind: 'count', count: 2}}), 'count');
+    assert.equal(indicatorName({icon: 'normal', badge: dot('attention')}), 'dot');
+    assert.equal(indicatorName({icon: 'attention', badge: dot('notification')}), 'attention-icon+dot');
 });
