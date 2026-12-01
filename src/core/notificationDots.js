@@ -19,15 +19,21 @@
  * facts the observer reads (ADR 0013). No notification content is involved.
  *
  * @param {object} facts facts
+ * @param {boolean} facts.fromApp the source belongs to one of the
+ *   notification daemons, i.e. an application sent it; the Shell's own
+ *   sources (window attention "is ready", mounts, …) do not count
  * @param {boolean} facts.acknowledged already acknowledged when added
  *   (restored from a previous session)
  * @param {string|null} facts.policyId the source's application policy ID, or
  *   null for a source without an application (generic policy)
  * @param {Function} facts.canonicalize (id) -> canonical desktop ID or null
  * @returns {{appId: string|null, skip: string|null}} the application, or why
- *   the notification is skipped (`acknowledged`, `unattributed`)
+ *   the notification is skipped (`shell-source`, `acknowledged`,
+ *   `unattributed`)
  */
-export function classifyArrival({acknowledged, policyId, canonicalize}) {
+export function classifyArrival({fromApp, acknowledged, policyId, canonicalize}) {
+    if (!fromApp)
+        return {appId: null, skip: 'shell-source'};
     if (acknowledged)
         return {appId: null, skip: 'acknowledged'};
     const appId = typeof policyId === 'string' ? canonicalize(policyId) : null;

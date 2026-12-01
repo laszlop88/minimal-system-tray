@@ -123,11 +123,14 @@ test('logs carry the app ID only', () => {
 
 test('arrivals are attributed by the policy ID only, canonicalized (ADR 0013)', () => {
     const c = canonicalDesktopId;
-    assert.deepEqual(classifyArrival({acknowledged: false, policyId: 'org.Example.Chat', canonicalize: c}),
+    assert.deepEqual(classifyArrival({fromApp: true, acknowledged: false, policyId: 'org.Example.Chat', canonicalize: c}),
         {appId: 'org.example.chat', skip: null});
-    assert.deepEqual(classifyArrival({acknowledged: true, policyId: 'org.example.chat', canonicalize: c}),
+    assert.deepEqual(classifyArrival({fromApp: true, acknowledged: true, policyId: 'org.example.chat', canonicalize: c}),
         {appId: null, skip: 'acknowledged'});
+    // The Shell's own sources, e.g. "<app> is ready" after an untokened present()
+    assert.deepEqual(classifyArrival({fromApp: false, acknowledged: false, policyId: 'org.example.chat', canonicalize: c}),
+        {appId: null, skip: 'shell-source'});
     for (const policyId of [null, undefined, '', 42])
-        assert.deepEqual(classifyArrival({acknowledged: false, policyId, canonicalize: c}),
+        assert.deepEqual(classifyArrival({fromApp: true, acknowledged: false, policyId, canonicalize: c}),
             {appId: null, skip: 'unattributed'}, String(policyId));
 });

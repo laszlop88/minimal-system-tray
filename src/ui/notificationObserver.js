@@ -6,6 +6,12 @@
 //
 //   - Main.messageTray signals `source-added` / `source-removed` and
 //     getSources();
+//   - the source classes FdoNotificationDaemonSource and
+//     GtkNotificationDaemonAppSource exported by notificationDaemon.js: only
+//     their notifications were sent by applications. The Shell's own sources
+//     (for example WindowAttentionSource, "<app> is ready" after a window was
+//     presented without an activation token, which a tray Activate() often
+//     causes) are ignored;
 //   - MessageTray.Source signal `notification-added(notification)`;
 //   - source.policy, a MessageTray.NotificationApplicationPolicy whose `id` is
 //     the desktop ID the Shell matched for every route (fdo: sender PID,
@@ -19,6 +25,7 @@
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import * as NotificationDaemon from 'resource:///org/gnome/shell/ui/notificationDaemon.js';
 
 import {canonicalDesktopId} from '../core/applicationIdentity.js';
 import {classifyArrival} from '../core/notificationDots.js';
@@ -88,6 +95,8 @@ export class NotificationObserver {
     _onAdded(source, notification) {
         const policy = source.policy;
         const {appId, skip} = classifyArrival({
+            fromApp: source instanceof NotificationDaemon.FdoNotificationDaemonSource ||
+                source instanceof NotificationDaemon.GtkNotificationDaemonAppSource,
             acknowledged: notification.acknowledged === true,
             policyId: policy instanceof MessageTray.NotificationApplicationPolicy ? policy.id : null,
             canonicalize: canonicalDesktopId,

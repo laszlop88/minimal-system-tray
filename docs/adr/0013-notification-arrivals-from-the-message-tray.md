@@ -71,6 +71,14 @@ We will observe arrivals through the message tray, in one module
 
 - Connect to `Main.messageTray` `source-added`, and to every existing source at
   enable, then to each source's `notification-added`.
+- Count only sources of the notification daemons
+  (`FdoNotificationDaemonSource`, `GtkNotificationDaemonAppSource`, both
+  exported by `notificationDaemon.js`): those are notifications applications
+  sent, on all three routes. The Shell's own sources are ignored, in
+  particular `WindowAttentionSource` ("<app> is ready"), which the Shell posts
+  when a window is presented without an activation token. SNI `Activate()`
+  carries no token, so a tray click would otherwise often put the dot back
+  right away (found by the T-023 integration test).
 - Identify the application only by `source.policy.id` when the policy is a
   `MessageTray.NotificationApplicationPolicy`; canonicalize it (FR-ID). Sources
   with a generic policy are ignored (no application). The Shell's own matching

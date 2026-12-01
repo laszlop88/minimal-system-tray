@@ -198,11 +198,13 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
             fail "$3: expected outcome=$2, got: $(grep -F "tray icon clicked" "$log" | tail -n1)"
     }
 
+    mkfifo "$MST_WORK/app.fifo"
     socket=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' | head -n1)
     [[ -n "$socket" ]] || fail "activation: no Wayland socket in the test runtime dir"
     WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo \
-        gjs -m "$MST_REPO/tests/mocks/gtk-app.js" >"$MST_APP_LOG" 2>&1 &
+        gjs -m "$MST_REPO/tests/mocks/gtk-app.js" --stdin <"$MST_WORK/app.fifo" >"$MST_APP_LOG" 2>&1 &
     app_pid=$!
+    exec 4>"$MST_WORK/app.fifo"
     wait_app_log "ready " "activation: GTK app registration"
     wait_count "[TrayIcon] INFO tray icon shown" 3 "activation: GTK app icon"
     wait_app_state '"windows":1' "activation: GTK app window"
@@ -222,13 +224,45 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     wait_app_log "activate presented" "activation: Activate() with no window"
     echo "activation: focused app got Activate() (hid), windowless app got Activate() (shown)"
 
-    kill -TERM "$app_pid" 2>/dev/null || true
-    wait "$app_pid" 2>/dev/null || true
-    wait_count "[TrayIcon] INFO tray icon removed" 3 "activation: GTK app icon removal"
-    gnome-extensions disable "$HELPER_UUID"
+    # Notification dot (T-023, FR-NDOT): a notification while the app is not
+    # focused sets the dot; focusing it through a tray click clears it; a
+    # notification while focused sets none; a dot still set at disable is
+    # forgotten with the icon.
+    unfocus_app() { # move the window away so the app loses focus
+        [[ "$(helper MoveAppToWorkspace "$GTK_APP_ID.desktop" 1)" == "(true,)" ]] ||
+            fail "notification: could not move the GTK app window"
+        wait_app_state '"focusApp":null' "notification: app not focused"
+    }
+    app_dot="appId=${GTK_APP_ID,,}"
+    unfocus_app
+    echo "notify gtk" >&4
+    wait_log "route=GtkNotificationDaemonAppSource dot=set" "notification: GTK notification sets the dot"
+    wait_log "dotReasons=notification" "notification: dot drawn on the icon"
+    click 4 raised "notification: click on the icon with the dot"
+    wait_log "[NotificationManager] INFO notification dot cleared ($app_dot reason=focused)" "notification: dot cleared on focus"
+    grep -F "[TrayIcon] INFO attention indicator changed" "$log" | tail -n1 | grep -qF "indicator=none" ||
+        fail "notification: dot still drawn after focus"
+    echo "notification: GTK notification set the dot, focusing the app cleared it"
 
+    wait_app_state "\"focusApp\":\"$GTK_APP_ID.desktop\"" "notification: app focused"
+    echo "notify fdo" >&4
+    wait_log "route=FdoNotificationDaemonSource dot=focused" "notification: no dot while focused"
+    unfocus_app
+    echo "notify fdo" >&4
+    wait_log "route=FdoNotificationDaemonSource dot=set" "notification: fdo notification sets the dot"
+    echo "notification: no dot while focused; fdo notification set the dot"
+
+    gnome-extensions disable "$HELPER_UUID"
     gnome-extensions disable "$UUID"
     wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
+    wait_count "[TrayIcon] INFO tray icon removed" 3 "notification: GTK app icon removed on disable"
+    wait_log "[NotificationManager] INFO notification dot forgotten ($app_dot reason=\"no tray item\")" \
+        "notification: dot forgotten on disable"
+    echo "notification: dot forgotten with the icon on disable"
+
+    echo quit >&4
+    exec 4>&-
+    wait "$app_pid" 2>/dev/null || true
 
     stop_shell
     exit 0
@@ -329,9 +363,10 @@ shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$LOG" || true)
 removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$LOG" || true)
 [[ "$(grep -c . <<<"$removed_icons" || true)" -eq 3 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
     problems+=("expected three 'tray icon removed' lines leaving 0 icons, found: ${removed_icons:-none}")
-# Activation (T-019): three clicks, in order raised, activated, activated.
+# Activation (T-019, T-023): four clicks, in order raised, activated, activated,
+# raised (the last one clears the notification dot).
 outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)
-[[ "$outcomes" == "outcome=raised outcome=activated outcome=activated " ]] ||
+[[ "$outcomes" == "outcome=raised outcome=activated outcome=activated outcome=raised " ]] ||
     problems+=("unexpected click outcomes: ${outcomes:-none}")
 grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -qvF "appId=${GTK_APP_ID,,}" &&
     problems+=("a click was not attributed to ${GTK_APP_ID,,}")
@@ -372,7 +407,8 @@ fi
 echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
 echo "Quick Settings and removed each time, mock item discovered, resolved, shown as an icon"
 echo "and removed, attention dot / icon shown and cleared, GTK app raised from another"
-echo "workspace and activated by clicks, all icons destroyed on every disable, no errors."
+echo "workspace and activated by clicks, notification dot set and cleared, all icons"
+echo "destroyed on every disable, no errors."
 echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

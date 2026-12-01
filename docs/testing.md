@@ -103,15 +103,22 @@ application. The SNI item registers once the window is mapped, so identity
 resolution finds the app through its window (`step=window-tracker`).
 
 ```bash
-gjs -m tests/mocks/gtk-app.js [--ignore-activate] [--icon NAME] [--attention-icon NAME]
+gjs -m tests/mocks/gtk-app.js [--ignore-activate] [--icon NAME] [--attention-icon NAME] \
+    [--notify gtk|fdo] [--stdin]
+# stdin commands (with --stdin): notify gtk|fdo | attention on|off | quit
 ```
+
+Notifications carry placeholder text only (`Test notification <n>`). `gtk`
+uses `GApplication.send_notification()` (`org.gtk.Notifications`); `fdo`
+calls `org.freedesktop.Notifications.Notify` with the `desktop-entry` hint.
+`--notify` sends one as soon as the item is registered.
 
 `Activate()` hides the window when it is shown and presents it otherwise
 (like a "hide to tray" application); `--ignore-activate`, or the checkbox in
 the window, makes it accept `Activate()` and do nothing. The window also
 toggles `NeedsAttention`, the attention icon, and the main icon. Output: one
 line per event (`ready <busName>`, `call Activate <x> <y>`,
-`activate hidden|presented|ignored`).
+`activate hidden|presented|ignored`, `notified gtk|fdo <n>`).
 
 Manual checks in the nested shell: `WITH_TEST_APP=1 make nested`, then enable
 the extension in the nested session (see [development.md](development.md#nested-gnome-shell)).
@@ -125,6 +132,11 @@ the extension in the nested session (see [development.md](development.md#nested-
   app decided (FR-ACT-02).
 - Toggle "Needs attention" with and without the attention icon: the attention
   icon or the red dot appears and disappears immediately.
+- Focus another window, then press "Send notification (GTK)" or
+  "(freedesktop)" from a timer-free route, for example
+  `gjs -m tests/mocks/gtk-app.js --notify gtk` started while another window
+  has focus: the red dot appears; focus the app (click its icon or Alt+Tab):
+  it disappears. With the app focused, a notification sets no dot.
 
 ## Integration tests
 
@@ -155,8 +167,14 @@ windows and report focus), start the GTK test app on the test shell's Wayland
 display, move its window to workspace 1 and go to workspace 0, click its icon
 (expect `outcome=raised`, the app focused and its workspace active), click
 again (`outcome=activated`, the app hides its window), click once more
-(`outcome=activated` with no window, the app shows it again), stop the app
-and disable. A fake `org.example.MockTray.desktop` in the temporary data dir lets
+(`outcome=activated` with no window, the app shows it again). Then the
+**notification dot** pass (T-023): move the app's window away so it is not
+focused, send a GTK notification (expect `notification arrived … route=GtkNotificationDaemonAppSource dot=set`
+and the dot drawn), click the icon (`outcome=raised`, `notification dot
+cleared … reason=focused`), send an fdo notification while focused
+(`dot=focused`), unfocus and send another (`dot=set`), then disable with the
+dot still set (`notification dot forgotten … reason="no tray item"`) and stop
+the app. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
 Afterwards it checks the shell log:
 
@@ -167,7 +185,8 @@ Afterwards it checks the shell log:
 - the mock item was added and its application identity resolved,
 - icons were shown three times (mock twice, GTK app once), alone at index 0,
   and removed three times leaving no icons; every disable reports `tray icons destroyed (count=0)`,
-- the three clicks had the outcomes `raised`, `activated`, `activated`, all
+- the four clicks had the outcomes `raised`, `activated`, `activated`,
+  `raised`, all
   attributed to `org.example.mocktrayapp`,
 - no `[minimal-system-tray] [...] ERROR` lines,
 - no `Extension <uuid>: …` or `JS ERROR` reports from GNOME Shell.

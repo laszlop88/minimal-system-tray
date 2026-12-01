@@ -319,11 +319,16 @@ opened; covered by unit and integration tests.
 
 ### T-023: Notification dot tests with the GTK test app
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-TEST-04, NFR-TEST-05, FR-NDOT-01 … FR-NDOT-03
 - **Acceptance criteria:**
   - The GTK test app can send notifications through the routes the ADR supports (window buttons and a command-line option), with placeholder text only.
   - Integration test: a notification while the app is not focused shows the dot; focusing the app (tray click) removes it; a notification while focused shows no dot; dots are gone after disable.
+- **ADRs:** [0013](adr/0013-notification-arrivals-from-the-message-tray.md)
+- **Commit:** `test(mocks): notification dot tests with the GTK test app (T-023)`
+- **Note:** the test found that the Shell's own `WindowAttentionSource` ("<app> is ready", posted when the app presents its window after `Activate()` without an activation token) set the dot; the observer now counts only the notification daemons' sources (`FdoNotificationDaemonSource`, `GtkNotificationDaemonAppSource`), and ADR 0013 says so. Stable over repeated runs.
+
+**Phase 4 complete.**
 
 ## Phase 5: Polish
 Spacing, badges, overlays, scaling, cleanup verification.

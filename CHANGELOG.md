@@ -117,5 +117,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application sends a notification while not focused, and clear it when the
   application gets focus, whether through a tray click or any other way.
   Only desktop IDs are logged.
+- Notification dot tests (T-023): the GTK test app sends placeholder
+  notifications through `org.gtk.Notifications` and
+  `org.freedesktop.Notifications` (window buttons, `--notify`, stdin
+  commands). The integration test checks that the dot appears for an
+  unfocused app, is cleared by focusing it through a tray click, is not set
+  while focused, and is forgotten on disable. Phase 4 complete.
+
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
+
+### Fixed
+
+- Notification dot (T-023): GNOME Shell's own "<app> is ready" notifications,
+  posted when a window is presented without an activation token (as after a
+  tray `Activate()`), no longer set the dot; only notifications sent by
+  applications through the notification daemons count (ADR 0013).
