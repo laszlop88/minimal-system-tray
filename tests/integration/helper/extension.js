@@ -22,6 +22,11 @@
 //                                  style variant
 //   SetOverview(b visible) -> b    show or hide the overview; returns the
 //                                  panel's :overview state once settled
+//   LeakProbe() -> s               JSON: actors with a minimal-system-tray
+//                                  style class anywhere on stage; handler counts
+//                                  on the Shell objects the extension connects
+//                                  to; whether the watcher name is owned; the
+//                                  Shell connection's D-Bus match rules
 //
 // It reaches into the panel and Shell internals freely; that is acceptable
 // for a test helper and is why it lives outside the extension.
@@ -30,6 +35,7 @@
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -45,6 +51,7 @@ const IFACE = `<node><interface name="org.example.MstTestHelper">
   <method name="TrayGeometry"><arg type="s" direction="out"/></method>
   <method name="ScreenshotTray"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
   <method name="SetIconState"><arg type="i" direction="in"/><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
+  <method name="LeakProbe"><arg type="s" direction="out"/></method>
   <method name="SetOverview"><arg type="b" direction="in"/><arg type="b" direction="out"/></method>
   <method name="SetColorScheme"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
 </interface></node>`;
@@ -56,6 +63,31 @@ function trayContainer() {
 
 function trayIcons() {
     return trayContainer()?.get_children() ?? [];
+}
+
+/** Number of handlers connected to `signal` (with optional detail) on `obj`. */
+function handlerCount(obj, signal, detail) {
+    const match = {signalId: signal};
+    if (detail)
+        match.detail = detail;
+    const count = GObject.signal_handlers_block_matched(obj, match);
+    GObject.signal_handlers_unblock_matched(obj, match);
+    return count;
+}
+
+/** Actors on stage whose style class mentions minimal-system-tray. */
+function trayActorCount(actor = global.stage) {
+    let count = actor.get_style_class_name?.()?.includes('minimal-system-tray') ? 1 : 0;
+    for (const child of actor.get_children())
+        count += trayActorCount(child);
+    return count;
+}
+
+function busCall(method, args, type) {
+    return Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+        method.startsWith('Debug') ? 'org.freedesktop.DBus.Debug.Stats' : 'org.freedesktop.DBus',
+        method.replace(/^Debug\./, ''), args, new GLib.VariantType(type), Gio.DBusCallFlags.NONE, 2000, null)
+        .deepUnpack();
 }
 
 /** Width of the drawn pixmap (St.ImageContent) of an icon's main layer, or 0. */
@@ -169,6 +201,32 @@ export default class TestHelperExtension extends Extension {
         else
             icon.remove_style_pseudo_class('active');
         return true;
+    }
+
+    LeakProbe() {
+        const [watcherOwned] = busCall('NameHasOwner',
+            new GLib.Variant('(s)', ['org.kde.StatusNotifierWatcher']), '(b)');
+        let matchRules = -1;
+        try {
+            const [stats] = busCall('Debug.GetConnectionStats',
+                new GLib.Variant('(s)', [Gio.DBus.session.get_unique_name()]), '(a{sv})');
+            matchRules = stats.MatchRules.deepUnpack();
+        } catch (e) {
+            console.error(`LeakProbe: no D-Bus stats: ${e.message}`);
+        }
+        const tracker = Shell.WindowTracker.get_default();
+        return JSON.stringify({
+            trayActors: trayActorCount(),
+            handlers: {
+                sourceAdded: handlerCount(Main.messageTray, 'source-added'),
+                sourceRemoved: handlerCount(Main.messageTray, 'source-removed'),
+                notificationAdded: Main.messageTray.getSources()
+                    .reduce((n, s) => n + handlerCount(s, 'notification-added'), 0),
+                focusApp: handlerCount(tracker, 'notify', 'focus-app'),
+            },
+            watcherOwned,
+            matchRules,
+        });
     }
 
     SetOverviewAsync([visible], invocation) {

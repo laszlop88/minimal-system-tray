@@ -10,7 +10,8 @@
 # shell log.
 #
 # Usage: tools/run-integration.sh <staged-extension-dir>
-# Env:   CYCLES (default 3), STARTUP_TIMEOUT (default 30 s)
+# Env:   CYCLES (default 3), STARTUP_TIMEOUT (default 30 s),
+#        LOAD_CYCLES (default 3; 50 for the full cleanup-under-load run, T-028)
 # Output: tests/integration/output/shell.log     GNOME Shell output
 #         tests/integration/output/session.log   private bus + activated services
 #         tests/integration/output/mock-item.log mock SNI application output
@@ -21,6 +22,7 @@ set -euo pipefail
 UUID=minimal-system-tray@laszlop88.github.io
 PREFIX='[minimal-system-tray]'
 CYCLES=${CYCLES:-3}
+LOAD_CYCLES=${LOAD_CYCLES:-3}
 STARTUP_TIMEOUT=${STARTUP_TIMEOUT:-30}
 STATE_TIMEOUT=10
 # Large enough for Mutter to offer scale 2 (T-027); the mode ID follows the size.
@@ -355,6 +357,85 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     exec 4>&-
     wait "$app_pid" 2>/dev/null || true
 
+    # Load (T-028; FR-LIFE-02/03, NFR-REL-05). The log assertions of the
+    # outer part stop here. With 3 items registered, LOAD_CYCLES
+    # enable/disable cycles must each show the 3 icons and leave the probe
+    # (our actors on stage, handlers on Shell objects, watcher name, the
+    # Shell connection's match rules) exactly at its baseline; then 20 items
+    # appear and exit at once and must leave no icon behind.
+    wc -l <"$log" | tr -d ' ' >"$MST_WORK/main-log-lines"
+    gnome-extensions enable "$HELPER_UUID"
+    gdbus wait --session --timeout "$STATE_TIMEOUT" org.example.MstTestHelper ||
+        fail "load: test helper extension did not start"
+    probe() { # LeakProbe JSON, or the D-Bus error and status 1
+        local out
+        out=$(helper LeakProbe 2>&1) || { echo "LeakProbe failed: $out"; return 1; }
+        sed "s/^('//; s/',)\$//" <<<"$out"
+    }
+    icon_count() { helper TrayGeometry | { grep -o '"styleClasses"' || true; } | wc -l; }
+    wait_icons() { # wait_icons <n> <what>
+        local n=
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            n=$(icon_count)
+            [[ "$n" -eq "$1" ]] && return 0
+            sleep 0.1
+        done
+        fail "$2: $n icons, expected $1"
+    }
+    item_pids=()
+    start_items() { # start_items <n> <fifo>: n mock items that exit when the fifo's writer closes
+        mkfifo "$2"
+        for i in $(seq "$1"); do
+            gjs -m "$MST_REPO/tests/mocks/sni-item.js" --id "org.example.Load$i" --icon face-smile \
+                <"$2" >/dev/null 2>&1 &
+            item_pids+=("$!")
+        done
+    }
+    baseline=$(probe) || fail "load: $baseline"
+    load_started=$(date +%s)
+    start_items 3 "$MST_WORK/load.fifo"
+    exec 6>"$MST_WORK/load.fifo"
+    for cycle in $(seq "$LOAD_CYCLES"); do
+        gnome-extensions enable "$UUID"
+        wait_state '^(ACTIVE|ENABLED)$' "load cycle $cycle enable"
+        wait_icons 3 "load cycle $cycle"
+        if [[ "$cycle" -eq 1 ]]; then # the probe must see our resources while enabled
+            enabled_probe=$(probe) || fail "load: $enabled_probe"
+            sensitive=$(node -e '
+                const [b, e] = process.argv.slice(1).map(JSON.parse);
+                const ok = e.trayActors > 0 && e.watcherOwned && !b.watcherOwned &&
+                    e.handlers.sourceAdded === b.handlers.sourceAdded + 1 &&
+                    e.handlers.sourceRemoved === b.handlers.sourceRemoved + 1 &&
+                    e.handlers.focusApp === b.handlers.focusApp + 1 &&
+                    e.matchRules > b.matchRules;
+                console.log(ok ? "ok" : `probe does not see the extension: ${JSON.stringify(e)}`);
+            ' "$baseline" "$enabled_probe")
+            [[ "$sensitive" == ok ]] || fail "load: $sensitive"
+        fi
+        gnome-extensions disable "$UUID"
+        wait_state '^(INACTIVE|DISABLED)$' "load cycle $cycle disable"
+        after=$(probe) || fail "load: $after"
+        [[ "$after" == "$baseline" ]] || fail "load cycle $cycle: leftovers after disable: $after (baseline $baseline)"
+    done
+    exec 6>&-
+    echo "load: $LOAD_CYCLES enable/disable cycles with 3 items, nothing left behind ($baseline)"
+
+    gnome-extensions enable "$UUID"
+    wait_state '^(ACTIVE|ENABLED)$' "churn enable"
+    wait_icons 0 "churn: load items gone"
+    start_items 20 "$MST_WORK/churn.fifo"
+    exec 7>"$MST_WORK/churn.fifo"
+    wait_icons 20 "churn: 20 items"
+    exec 7>&- # all 20 exit at once
+    wait_icons 0 "churn: all items removed"
+    gnome-extensions disable "$UUID"
+    wait_state '^(INACTIVE|DISABLED)$' "churn disable"
+    after=$(probe) || fail "churn: $after"
+    [[ "$after" == "$baseline" ]] || fail "churn: leftovers after disable: $after (baseline $baseline)"
+    wait "${item_pids[@]}" 2>/dev/null || true # never a bare wait: the shell is a child too
+    echo "load: 20 items appeared and left at once, no icon left; load pass took $(( $(date +%s) - load_started ))s"
+    gnome-extensions disable "$HELPER_UUID"
+
     stop_shell
     exit 0
 fi
@@ -415,19 +496,24 @@ env -u DISPLAY -u WAYLAND_DISPLAY \
     MST_LOG="$LOG" \
     MST_WORK="$WORK" MST_REPO="$REPO" MST_MOCK_LOG="$MOCK_LOG" MOCK_APP_ID="$MOCK_APP_ID" \
     MST_APP_LOG="$APP_LOG" GTK_APP_ID="$GTK_APP_ID" HELPER_UUID="$HELPER_UUID" \
-    CYCLES="$CYCLES" STARTUP_TIMEOUT="$STARTUP_TIMEOUT" \
+    CYCLES="$CYCLES" LOAD_CYCLES="$LOAD_CYCLES" STARTUP_TIMEOUT="$STARTUP_TIMEOUT" \
     dbus-run-session -- "$0" 2>"$SESSION_LOG" || status=$?
 elapsed=$(( $(date +%s) - started ))
 
-# Assertions on the shell log.
+# Assertions on the shell log, up to the load pass (which checks itself).
+MAIN_LOG=$LOG
+if [[ -s "$WORK/main-log-lines" ]]; then
+    MAIN_LOG=$WORK/shell-main.log
+    head -n "$(cat "$WORK/main-log-lines")" "$LOG" >"$MAIN_LOG"
+fi
 problems=()
 expected=$((CYCLES + 2)) # enable/disable cycles + the discovery run (disabled once mid-way)
-enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$LOG" || true)
-disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$LOG" || true)
+enabled=$(grep -cF "$PREFIX [Extension] INFO enabled" "$MAIN_LOG" || true)
+disabling=$(grep -cF "$PREFIX [Extension] INFO disabling" "$MAIN_LOG" || true)
 [[ "$enabled" -eq "$expected" ]] || problems+=("expected $expected 'enabled' log lines, found $enabled")
 [[ "$disabling" -eq "$expected" ]] || problems+=("expected $expected 'disabling' log lines, found $disabling")
 # Panel placement (T-013, ADR 0011): once per enable, directly before Quick Settings.
-placed=$(grep -F "$PREFIX [PanelPlacement] INFO tray container placed" "$LOG" || true)
+placed=$(grep -F "$PREFIX [PanelPlacement] INFO tray container placed" "$MAIN_LOG" || true)
 placed_count=$(grep -c . <<<"$placed" || true)
 [[ -n "$placed" && "$placed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container placed' lines, found ${placed_count:-0}")
@@ -440,7 +526,7 @@ while IFS= read -r line; do
         problems+=("unexpected placement: ${line#*INFO }")
     fi
 done <<<"$placed"
-removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" "$LOG" || true)
+removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" "$MAIN_LOG" || true)
 [[ "$removed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container removed' lines, found $removed_count")
 
@@ -449,31 +535,31 @@ removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" 
 # second item's once at index 1 next to the GTK app; each is removed again
 # (disable, mock exit, second item exit, disable); no icon is left for the
 # final destroy of any disable.
-shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$LOG" || true)
+shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$MAIN_LOG" || true)
 [[ "$(grep -c . <<<"$shown" || true)" -eq 4 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 3 &&
    "$(grep -cF "index=1 icons=2" <<<"$shown")" -eq 1 ]] ||
     problems+=("expected four 'tray icon shown' lines (three alone, one second), found: ${shown:-none}")
-removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$LOG" || true)
+removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$MAIN_LOG" || true)
 [[ "$(grep -c . <<<"$removed_icons" || true)" -eq 4 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
     problems+=("expected four 'tray icon removed' lines, three leaving 0 icons, found: ${removed_icons:-none}")
 # Activation (T-019, T-023): four clicks, in order raised, activated, activated,
 # raised (the last one clears the notification dot).
-outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)
+outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$MAIN_LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)
 [[ "$outcomes" == "outcome=raised outcome=activated outcome=activated outcome=raised " ]] ||
     problems+=("unexpected click outcomes: ${outcomes:-none}")
-grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -qvF "appId=${GTK_APP_ID,,}" &&
+grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$MAIN_LOG" | grep -qvF "appId=${GTK_APP_ID,,}" &&
     problems+=("a click was not attributed to ${GTK_APP_ID,,}")
-destroyed=$(grep -F "$PREFIX [TrayIcon] INFO tray icons destroyed" "$LOG" || true)
+destroyed=$(grep -F "$PREFIX [TrayIcon] INFO tray icons destroyed" "$MAIN_LOG" || true)
 destroyed_count=$(grep -c . <<<"$destroyed" || true)
 [[ -n "$destroyed" && "$destroyed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray icons destroyed' lines, found ${destroyed_count:-0}")
 [[ "$(grep -cF "count=0" <<<"$destroyed" || true)" -eq "$expected" ]] ||
     problems+=("icons left over at disable: $(tr '\n' ';' <<<"$destroyed")")
 
-added=$(grep -F "$PREFIX [TrayManager] INFO tray item added" "$LOG" | head -n1 || true)
+added=$(grep -F "$PREFIX [TrayManager] INFO tray item added" "$MAIN_LOG" | head -n1 || true)
 if [[ -z "$added" ]]; then
     problems+=("mock item was not added to the tray")
-elif ! grep -qF "$PREFIX [AppIdentity] INFO application identity resolved" "$LOG"; then
+elif ! grep -qF "$PREFIX [AppIdentity] INFO application identity resolved" "$MAIN_LOG"; then
     problems+=("mock item identity was not resolved")
 fi
 if grep -E "\\[minimal-system-tray\\] \\[[A-Za-z]+\\] ERROR" "$LOG" >/dev/null; then

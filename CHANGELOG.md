@@ -138,6 +138,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scaling checks (T-027): the integration test runs the look checks at scale
   1, 2 and 1.25 (fractional) and keeps a screenshot of each; the dot has a
   1 px ring in the panel colour so it stays visible on red or busy icons.
+- Cleanup under load (T-028): the integration test's load pass checks, with
+  a leak probe in the test helper (actors on stage, Shell signal handlers,
+  watcher name, D-Bus match rules), that every disable with registered items
+  returns exactly to the baseline (3 cycles by default, `LOAD_CYCLES=50` for
+  the full run), and that 20 items leaving at once leave no icon behind.
+  Phase 5 complete.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

@@ -188,7 +188,24 @@ cleared … reason=focused`), send an fdo notification while focused
 dot still set (`notification dot forgotten … reason="no tray item"`) and stop
 the app. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
-Afterwards it checks the shell log:
+Last comes the **load** pass (T-028): with the test helper's `LeakProbe`
+(actors with a `minimal-system-tray` style class anywhere on stage; handlers
+on `Main.messageTray` `source-added` / `source-removed`, on message tray
+sources' `notification-added` and on `Shell.WindowTracker`
+`notify::focus-app`, counted by blocking and unblocking matching handlers;
+whether `org.kde.StatusNotifierWatcher` is owned; the Shell connection's
+D-Bus match rules from `org.freedesktop.DBus.Debug.Stats`) a baseline is
+taken with the extension disabled. Three mock items stay registered while
+the extension is enabled and disabled `LOAD_CYCLES` times (default 3); each
+enable must show the 3 icons, and each disable must bring the probe back to
+the baseline exactly. In the first cycle the probe must also *see* the
+extension (actors, owned watcher, one extra handler per signal, more match
+rules), so a blind probe cannot pass. Then 20 items appear and all exit at
+once and must leave no icon. Run the full version with
+`LOAD_CYCLES=50 make test-integration` (about 20 s).
+
+The shell log up to the load pass is then checked (the load pass checks
+itself as it goes):
 
 - one `enabled` and one `disabling` line per cycle plus the two enables of the
   discovery pass,
@@ -219,7 +236,8 @@ Output (git-ignored, kept after the run):
 
 On failure the script lists the failed assertions and the extension's log
 lines. Variables: `CYCLES`, `STARTUP_TIMEOUT` (default 30 s), e.g.
-`CYCLES=10 make test-integration`.
+`CYCLES=10 make test-integration`; the cleanup-under-load cycles with
+`LOAD_CYCLES=50 make test-integration`.
 
 ## Fixtures and privacy
 

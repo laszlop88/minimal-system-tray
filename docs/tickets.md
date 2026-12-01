@@ -375,12 +375,17 @@ the visual checks.
 
 ### T-028: Cleanup under load
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-LIFE-02, FR-LIFE-03, NFR-REL-05
 - **Acceptance criteria:**
   - Integration test option for 50 enable/disable cycles with several mock items registered, asserting the tray container, icon actors and signal handlers return to zero after each disable (counted through the test helper).
   - 20 mock items registering and leaving in quick succession leave no duplicate or orphaned icons.
   - Run time and actor counts are reported; the default `make test-integration` stays under about 20 s.
+- **ADRs:** none
+- **Commit:** `test(integration): cleanup under load (T-028)`
+- **Note:** signal handlers are counted with `GObject.signal_handlers_block_matched` / `unblock_matched`; D-Bus subscriptions and name watches through the match-rule count from `org.freedesktop.DBus.Debug.Stats` (available in the private `dbus-daemon`). The probe is proven sensitive in the first cycle. Measured: default run about 10 s; `LOAD_CYCLES=50` about 18 s, all 50 disables at baseline (`trayActors=0`, watcher not owned, handlers and 62 match rules as before enable). No leak found.
+
+**Phase 5 complete.**
 
 ## Phase 6: Compatibility
 Real applications (host, Flatpak, Snap), restarts, disconnects, compatibility notes.
