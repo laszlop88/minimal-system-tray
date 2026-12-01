@@ -3,8 +3,8 @@
 // One tray icon in the panel (FR-ICON-01…05, FR-ICON-07…09, FR-ATT-01…04,
 // NFR-PERF-02, ADR 0012).
 //
-//   St.Button .panel-button .minimal-system-tray-icon  (hover highlight, primary click)
-//   └─ St.Widget .system-status-icon, BinLayout        (theme icon-size, padding)
+//   St.Button .minimal-system-tray-icon        (round pill, hover; primary click)
+//   └─ St.Widget .minimal-system-tray-icon-stack, BinLayout   (icon-size)
 //      ├─ main:    St.Icon (theme name / file)  or  St.Widget + St.ImageContent (pixmap)
 //      ├─ overlay: same, bottom-right, OVERLAY_RATIO of the icon size
 //      └─ badge:   St.Widget .minimal-system-tray-attention-dot, top-right,
@@ -15,8 +15,10 @@
 // also shows the dot (core/attentionIndicator.js). Each change of indicator
 // is logged at INFO.
 //
-// The theme's `icon-size` for panel status icons decides the size; nothing is
-// hardcoded. Names are looked up first in a private St.IconTheme searching only
+// stylesheet.css gives the pill and the icon size (FR-ICON-10 … FR-ICON-12):
+// 1.25 × the theme's panel status-icon size, in em, so it follows the theme's
+// font size and text scaling; nothing is hardcoded here. The theme's generic
+// `.panel-button` frame is deliberately not used. Names are looked up first in a private St.IconTheme searching only
 // the item's IconThemePath, then in the default theme; an absolute path is used
 // as a file. Pixmaps are converted to RGBA and uploaded to an St.ImageContent
 // we own, so they never enter the shared texture cache. Work happens only when
@@ -75,17 +77,17 @@ export class TrayIcon {
         this._scale = 0;
 
         this._stack = new St.Widget({
-            style_class: 'system-status-icon minimal-system-tray-icon-stack',
+            style_class: 'minimal-system-tray-icon-stack',
             layout_manager: new Clutter.BinLayout(),
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
         this.actor = new St.Button({
-            style_class: 'panel-button minimal-system-tray-icon',
+            style_class: 'minimal-system-tray-icon',
             button_mask: St.ButtonMask.PRIMARY,
             reactive: true,
             track_hover: true,
-            y_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.CENTER,
             child: this._stack,
         });
         // St.Button ends its own press grab before emitting `clicked`.

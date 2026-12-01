@@ -124,6 +124,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unfocused app, is cleared by focusing it through a tray click, is not set
   while focused, and is forgotten on disable. Phase 4 complete.
 
+- Compact pill look (T-025): each tray icon sits in its own round pill
+  (5 px padding, 1 px margin, so 2 px between pills) at 1.25 × the theme's
+  panel icon size, without the theme's generic panel-button frame. The test
+  helper reports tray geometry and saves a screenshot; the integration test
+  checks pill size, gaps and placement.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

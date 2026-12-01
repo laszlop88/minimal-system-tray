@@ -339,12 +339,15 @@ the visual checks.
 
 ### T-025: Compact pill look and spacing
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** FR-ICON-08, FR-ICON-10, FR-ICON-11, FR-PANEL-02, FR-ATT-03, FR-NDOT-05
 - **Acceptance criteria:**
   - Icons no longer use the theme's `panel-button` frame; `stylesheet.css` gives each icon a round pill (5 px padding, 1 px horizontal margin) and the container no padding or spacing.
   - Icon size is 1.25 × the theme's panel status-icon size, computed from the theme (no hardcoded panel height); the dot and overlay ratios follow the new size.
   - The test helper can save a screenshot of the tray area; the integration test stores one per run (git-ignored) and asserts the pill width, the 2 px gap and the container's position before Quick Settings from actor geometry.
+- **ADRs:** none
+- **Commit:** `feat(ui): compact pill look for tray icons (T-025)`
+- **Note:** the size is CSS only: `icon-size: 1.364em` (1.25 × the theme's `1.091em`), so it follows font size and text scaling; the pill (`St.Button`, centred vertically) is 30 × 30 in the 32 px default panel. Hover arrives in T-026, so until then icons have no hover tint. Measured in the headless shell: pills 30 px, gap 2 px, container index 5, Quick Settings 6.
 
 ### T-026: Hover and pressed feedback, light and dark
 

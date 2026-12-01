@@ -164,7 +164,11 @@ make the mock exit, wait for `tray item removed` and `tray icon removed`. Then t
 extension (`tests/integration/helper/`, installed only into the temporary
 data dir; it exposes `org.example.MstTestHelper` to click tray icons, move
 windows and report focus), start the GTK test app on the test shell's Wayland
-display, move its window to workspace 1 and go to workspace 0, click its icon
+display, start a second mock item next to it and check the **look** from
+the helper's `TrayGeometry` (round 30 px pills at scale 1, 2 px gaps, tray
+directly before Quick Settings, no `panel-button` frame; saved as
+`tray-geometry.json` with a `tray-scale-1.png` screenshot), stop the second
+item, move the GTK app's window to workspace 1 and go to workspace 0, click its icon
 (expect `outcome=raised`, the app focused and its workspace active), click
 again (`outcome=activated`, the app hides its window), click once more
 (`outcome=activated` with no window, the app shows it again). Then the
@@ -183,8 +187,8 @@ Afterwards it checks the shell log:
 - the tray container was placed directly before Quick Settings on every enable
   (`index + 1 == quickSettingsIndex`) and removed on every disable,
 - the mock item was added and its application identity resolved,
-- icons were shown three times (mock twice, GTK app once), alone at index 0,
-  and removed three times leaving no icons; every disable reports `tray icons destroyed (count=0)`,
+- icons were shown four times (mock twice and GTK app once, alone at index 0;
+  the second item once at index 1) and removed four times; every disable reports `tray icons destroyed (count=0)`,
 - the four clicks had the outcomes `raised`, `activated`, `activated`,
   `raised`, all
   attributed to `org.example.mocktrayapp`,
@@ -202,6 +206,7 @@ Output (git-ignored, kept after the run):
 | `tests/integration/output/shell.log` | GNOME Shell output, including all extension log lines |
 | `tests/integration/output/mock-item.log` | output of the mock SNI app |
 | `tests/integration/output/gtk-app.log` | output of the GTK test app |
+| `tests/integration/output/tray-geometry.json`, `tray-scale-*.png` | tray geometry and screenshots of the panel's right part, for visual review |
 | `tests/integration/output/session.log` | private bus daemon and services it activated (portals etc.); noise, useful only when the shell fails to start |
 
 On failure the script lists the failed assertions and the extension's log

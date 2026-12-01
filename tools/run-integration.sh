@@ -209,6 +209,46 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     wait_count "[TrayIcon] INFO tray icon shown" 3 "activation: GTK app icon"
     wait_app_state '"windows":1' "activation: GTK app window"
 
+    # Look (T-025, FR-ICON-10/11): with a second item next to the GTK app,
+    # check the pills from actor geometry and keep a screenshot of the tray.
+    mkfifo "$MST_WORK/second.fifo"
+    gjs -m "$MST_REPO/tests/mocks/sni-item.js" --id org.example.Second --icon face-smile \
+        <"$MST_WORK/second.fifo" >>"$MST_MOCK_LOG" 2>&1 &
+    second_pid=$!
+    exec 5>"$MST_WORK/second.fifo"
+    wait_count "[TrayIcon] INFO tray icon shown" 4 "look: second icon"
+    sleep 0.3 # let the panel relayout
+    geometry=$(helper TrayGeometry)
+    echo "$geometry" >"$(dirname "$log")/tray-geometry.json"
+    look=$(node -e '
+        const raw = process.argv[1];
+        const g = JSON.parse(raw.slice(raw.indexOf("'"'"'") + 1, raw.lastIndexOf("'"'"'")));
+        const near = (a, b) => Math.abs(a - b) <= 0.5;
+        const problems = [];
+        if (g.icons.length !== 2) problems.push(`expected 2 icons, got ${g.icons.length}`);
+        if (g.containerIndex + 1 !== g.quickSettingsIndex) problems.push("tray not directly before Quick Settings");
+        for (const i of g.icons) {
+            if (/panel-button/.test(i.styleClasses)) problems.push("icon uses the panel-button frame");
+            if (!near(i.width, i.height)) problems.push(`pill not round: ${i.width}x${i.height}`);
+            if (!near(i.width, i.iconSize + 10)) problems.push(`pill ${i.width} != icon ${i.iconSize} + 2 x 5 px`);
+            if (i.height > g.panelHeight + 0.5) problems.push(`pill taller than the panel (${i.height} > ${g.panelHeight})`);
+        }
+        if (g.icons.length === 2) {
+            const gap = g.icons[1].x - (g.icons[0].x + g.icons[0].width);
+            if (!near(gap, 2)) problems.push(`gap between pills is ${gap}, expected 2`);
+        }
+        console.log(problems.length ? problems.join("; ") :
+            `ok pill=${g.icons[0].width} icon=${g.icons[0].iconSize} panel=${g.panelHeight} scale=${g.scale}`);
+    ' "$geometry")
+    [[ "$look" == ok* ]] || fail "look: $look"
+    [[ "$(helper ScreenshotTray "$(dirname "$log")/tray-scale-1.png")" == "(true,)" ]] ||
+        fail "look: screenshot failed"
+    echo "look: $look, screenshot tray-scale-1.png"
+    echo quit >&5
+    exec 5>&-
+    wait "$second_pid" 2>/dev/null || true
+    wait_count "[TrayIcon] INFO tray icon removed" 3 "look: second icon removed"
+
     [[ "$(helper MoveAppToWorkspace "$GTK_APP_ID.desktop" 1)" == "(true,)" ]] ||
         fail "activation: could not move the GTK app window"
     wait_app_state '"onActiveWorkspace":false' "activation: window on another workspace"
@@ -255,7 +295,7 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     gnome-extensions disable "$HELPER_UUID"
     gnome-extensions disable "$UUID"
     wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
-    wait_count "[TrayIcon] INFO tray icon removed" 3 "notification: GTK app icon removed on disable"
+    wait_count "[TrayIcon] INFO tray icon removed" 4 "notification: GTK app icon removed on disable"
     wait_log "[NotificationManager] INFO notification dot forgotten ($app_dot reason=\"no tray item\")" \
         "notification: dot forgotten on disable"
     echo "notification: dot forgotten with the icon on disable"
@@ -353,16 +393,18 @@ removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" 
 [[ "$removed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container removed' lines, found $removed_count")
 
-# Icons (T-015, T-019): the mock item's icon is shown once per enable it is
-# present in (twice), the GTK app's once, always alone at index 0; each is
-# removed again (disable, mock exit, app exit); no icon is left for the final
-# destroy of any disable.
+# Icons (T-015, T-019, T-025): the mock item's icon is shown once per enable
+# it is present in (twice), the GTK app's once, each alone at index 0, and the
+# second item's once at index 1 next to the GTK app; each is removed again
+# (disable, mock exit, second item exit, disable); no icon is left for the
+# final destroy of any disable.
 shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$LOG" || true)
-[[ "$(grep -c . <<<"$shown" || true)" -eq 3 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 3 ]] ||
-    problems+=("expected three 'tray icon shown' lines at index 0, found: ${shown:-none}")
+[[ "$(grep -c . <<<"$shown" || true)" -eq 4 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 3 &&
+   "$(grep -cF "index=1 icons=2" <<<"$shown")" -eq 1 ]] ||
+    problems+=("expected four 'tray icon shown' lines (three alone, one second), found: ${shown:-none}")
 removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$LOG" || true)
-[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 3 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
-    problems+=("expected three 'tray icon removed' lines leaving 0 icons, found: ${removed_icons:-none}")
+[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 4 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
+    problems+=("expected four 'tray icon removed' lines, three leaving 0 icons, found: ${removed_icons:-none}")
 # Activation (T-019, T-023): four clicks, in order raised, activated, activated,
 # raised (the last one clears the notification dot).
 outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)

@@ -1,19 +1,37 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* Tray container, inserted before Quick Settings (ADR 0011). */
-.minimal-system-tray {
+/* Tray container, inserted before Quick Settings (ADR 0011). No padding or
+ * spacing of its own: the pills' margins make the gaps (FR-ICON-11). */
+#panel .minimal-system-tray {
     spacing: 0;
+    padding: 0;
+    margin: 0;
 }
 
-/* Icons (.minimal-system-tray-icon, ADR 0012) deliberately get no rules:
- * size, padding and hover come from the shell theme's
- * `#panel .panel-button .system-status-icon`, so they look like every other
- * panel status icon (FR-ICON-08). */
+/* One icon: a round pill (FR-ICON-10). 5 px padding on every side around a
+ * square icon makes a circle; 1 px margin on each side gives 2 px between
+ * neighbouring pills (FR-ICON-11). No border or shadow (FR-ICON-08). */
+#panel .minimal-system-tray-icon {
+    padding: 5px;
+    margin: 0 1px;
+    border: 0;
+    border-radius: 999px;
+    box-shadow: none;
+    background-color: transparent;
+}
 
-/* Attention dot (FR-ATT-03, FR-CNT-10): top-right corner of the icon. Its
- * size is set in code relative to the icon size (DOT_RATIO); the radius is
- * clamped by St to a circle. Red is GNOME's palette red 3, as used for
- * destructive and error accents. */
+/* Icon size: 1.25 x the theme's panel status-icon size (1.091em), so 20 px at
+ * the default font size, following the theme and text scaling. */
+#panel .minimal-system-tray-icon-stack {
+    icon-size: 1.364em;
+    padding: 0;
+    margin: 0;
+}
+
+/* Attention / notification dot (FR-ATT-03, FR-NDOT-05): top-right corner of
+ * the icon. Its size is set in code relative to the icon size (DOT_RATIO);
+ * the radius is clamped by St to a circle. Red is GNOME's palette red 3, as
+ * used for destructive and error accents. */
 .minimal-system-tray-attention-dot {
     background-color: #e01b24;
     border-radius: 999px;

@@ -12,6 +12,9 @@
 //                                  `index`, then activate workspace 0
 //   State(s desktopFile) -> s      JSON: activeWorkspace, overview, focusApp,
 //                                  windows, onActiveWorkspace
+//   TrayGeometry() -> s            JSON: panel height, scale, container and
+//                                  Quick Settings indices, icon boxes (logical px)
+//   ScreenshotTray(s path) -> b    PNG of the panel's right part
 //
 // It reaches into the panel and Shell internals freely; that is acceptable
 // for a test helper and is why it lives outside the extension.
@@ -19,7 +22,9 @@
 /* global global */
 
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -30,12 +35,25 @@ const IFACE = `<node><interface name="org.example.MstTestHelper">
   <method name="ClickTrayIcon"><arg type="i" direction="in"/><arg type="b" direction="out"/></method>
   <method name="MoveAppToWorkspace"><arg type="s" direction="in"/><arg type="i" direction="in"/><arg type="b" direction="out"/></method>
   <method name="State"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+  <method name="TrayGeometry"><arg type="s" direction="out"/></method>
+  <method name="ScreenshotTray"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
 </interface></node>`;
 
+function trayContainer() {
+    return Main.panel._rightBox.get_children()
+        .find(a => a.has_style_class_name?.('minimal-system-tray')) ?? null;
+}
+
 function trayIcons() {
-    const container = Main.panel._rightBox.get_children()
-        .find(a => a.has_style_class_name?.('minimal-system-tray'));
-    return container?.get_children() ?? [];
+    return trayContainer()?.get_children() ?? [];
+}
+
+/** Transformed box in logical pixels (stage pixels / scale factor). */
+function box(actor, scale) {
+    const [x, y] = actor.get_transformed_position();
+    const [width, height] = actor.get_transformed_size();
+    const r = v => Math.round(v / scale * 100) / 100;
+    return {x: r(x), y: r(y), width: r(width), height: r(height)};
 }
 
 function windowsOf(desktopFile) {
@@ -74,6 +92,43 @@ export default class TestHelperExtension extends Extension {
         Main.overview.hide();
         manager.get_workspace_by_index(0).activate(global.get_current_time());
         return windows.length > 0;
+    }
+
+    TrayGeometry() {
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const container = trayContainer();
+        const siblings = Main.panel._rightBox.get_children();
+        const quickSettings = Main.panel.statusArea.quickSettings?.container;
+        return JSON.stringify({
+            scale,
+            panelHeight: box(Main.panel, scale).height,
+            containerIndex: container ? siblings.indexOf(container) : -1,
+            quickSettingsIndex: quickSettings ? siblings.indexOf(quickSettings) : -1,
+            container: container ? box(container, scale) : null,
+            icons: trayIcons().map(icon => ({
+                ...box(icon, scale),
+                styleClasses: icon.get_style_class_name(),
+                iconSize: Math.round(icon.get_child().get_theme_node().get_length('icon-size') / scale),
+            })),
+        });
+    }
+
+    ScreenshotTrayAsync([path], invocation) {
+        const [width] = global.stage.get_size();
+        const height = Main.panel.height;
+        const area = [Math.max(0, width - 480), 0, Math.min(480, width), height];
+        const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+        new Shell.Screenshot().screenshot_area(...area, stream, (shot, res) => {
+            let ok = false;
+            try {
+                shot.screenshot_area_finish(res);
+                ok = true;
+            } catch (e) {
+                console.error(`screenshot failed: ${e.message}`);
+            }
+            stream.close(null);
+            invocation.return_value(new GLib.Variant('(b)', [ok]));
+        });
     }
 
     State(desktopFile) {
