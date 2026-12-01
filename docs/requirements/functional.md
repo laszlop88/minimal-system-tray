@@ -48,8 +48,11 @@ any part of GNOME Shell.
 | FR-ICON-05 | Overlay icons (`OverlayIconName` / `OverlayIconPixmap`) should be supported where provided. |
 | FR-ICON-06 | All registered items must be shown, including those reporting `Passive`. |
 | FR-ICON-07 | The application-provided SNI icon is authoritative. No icon database or application-specific icons may be required. Notification icons must never replace tray icons. |
-| FR-ICON-08 | Icons must use native St widgets and GNOME's standard panel icon styling and size, preserve aspect ratio, stay vertically centered, use consistent spacing, and have no extra backgrounds or borders. |
+| FR-ICON-08 | Icons must use native St widgets, preserve aspect ratio, stay vertically centered and have no borders or shadows. The look is the compact tray look of FR-ICON-10 … FR-ICON-12, not the theme's generic panel-button frame (revised 2026-12-01). |
 | FR-ICON-09 | Rendering must work with HiDPI and fractional scaling, and must not hardcode the panel height or assume a resolution. |
+| FR-ICON-10 | **Compact pills:** each icon sits in its own round pill. The icon is drawn at 1.25 × the theme's panel status-icon size (20 px at the default 16 px), with 5 px padding on every side, so the pill is a circle; it never exceeds the panel height. |
+| FR-ICON-11 | **Spacing:** neighbouring pills are 2 px apart (1 px margin on each side); the tray container adds no padding or spacing of its own, so the tray reads as one tight group before Quick Settings. |
+| FR-ICON-12 | **Hover feedback:** hovering an icon fills its pill with a subtle translucent tint, 10 % white on a dark panel and 10 % black on a light panel, with no border or shadow; pressing it gives a slightly stronger tint. Light and dark follow the Shell's style variant. Icons keep their own colours (no forced symbolic or tinting). |
 
 ## FR-PANEL: Panel placement
 

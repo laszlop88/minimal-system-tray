@@ -331,7 +331,47 @@ opened; covered by unit and integration tests.
 **Phase 4 complete.**
 
 ## Phase 5: Polish
-Spacing, badges, overlays, scaling, cleanup verification.
+
+Exit criteria: tray icons have the compact pill look (FR-ICON-10 … FR-ICON-12)
+at every scale, the overlay and dot stay legible, and repeated enable/disable
+and many items leave nothing behind. Screenshots from the headless shell back
+the visual checks.
+
+### T-025: Compact pill look and spacing
+
+- **Status:** todo
+- **Covers:** FR-ICON-08, FR-ICON-10, FR-ICON-11, FR-PANEL-02, FR-ATT-03, FR-NDOT-05
+- **Acceptance criteria:**
+  - Icons no longer use the theme's `panel-button` frame; `stylesheet.css` gives each icon a round pill (5 px padding, 1 px horizontal margin) and the container no padding or spacing.
+  - Icon size is 1.25 × the theme's panel status-icon size, computed from the theme (no hardcoded panel height); the dot and overlay ratios follow the new size.
+  - The test helper can save a screenshot of the tray area; the integration test stores one per run (git-ignored) and asserts the pill width, the 2 px gap and the container's position before Quick Settings from actor geometry.
+
+### T-026: Hover and pressed feedback, light and dark
+
+- **Status:** todo
+- **Covers:** FR-ICON-12
+- **Acceptance criteria:**
+  - Hover fills the pill with 10 % white on a dark panel, 10 % black on a light panel; pressed is slightly stronger; no border or shadow.
+  - Light and dark come from `stylesheet-dark.css` / `stylesheet-light.css`, which GNOME Shell loads per style variant; nothing is computed at runtime.
+  - Verified with screenshots of hovered and pressed states in both variants (headless, by emitting hover and press through the test helper).
+
+### T-027: Scaling, overlay and dot legibility
+
+- **Status:** todo
+- **Covers:** FR-ICON-05, FR-ICON-09, FR-ICON-10, FR-ATT-03, FR-NDOT-05
+- **Acceptance criteria:**
+  - The headless integration test runs at scale 1, 2 and 1.25 (fractional): pills stay circles, gaps stay 2 logical px, pixmaps are chosen for the physical size.
+  - Overlay (bottom-right) and dot (top-right) never overlap the pill edge or each other on the smallest icon size, and the dot stays visible against light and dark panels (thin contrasting ring if needed).
+  - Screenshots for each scale are stored with the run for review.
+
+### T-028: Cleanup under load
+
+- **Status:** todo
+- **Covers:** FR-LIFE-02, FR-LIFE-03, NFR-REL-05
+- **Acceptance criteria:**
+  - Integration test option for 50 enable/disable cycles with several mock items registered, asserting the tray container, icon actors and signal handlers return to zero after each disable (counted through the test helper).
+  - 20 mock items registering and leaving in quick succession leave no duplicate or orphaned icons.
+  - Run time and actor counts are reported; the default `make test-integration` stays under about 20 s.
 
 ## Phase 6: Compatibility
 Real applications (host, Flatpak, Snap), restarts, disconnects, compatibility notes.
