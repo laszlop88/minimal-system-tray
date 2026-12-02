@@ -7,8 +7,17 @@ primary desktop session.
 |---|---|---|---|---|
 | Unit | Node `node:test` | `tests/unit/**/*.test.js` | `make test` | yes |
 | D-Bus | gjs + private bus | `tests/dbus/*.test.js` | `make test-dbus` | yes |
+| Package | shell + `unzip` | `tools/check-package.sh` | `make check-package` | yes |
 | Integration | headless GNOME Shell | `tests/integration/` | `make test-integration` | no |
 | Manual | nested shell (devkit) | – | `make nested` | no |
+
+## Package check
+
+`make check-package` builds the ZIP with `make pack` and runs
+`tools/check-package.sh`: the ZIP must hold exactly the tracked files of
+`RUNTIME_FILES` (no tests, docs, tooling, `.gitkeep` or untracked files in a
+shipped folder), and its `metadata.json` must equal the repository's, with
+`version-name` equal to `package.json` `version` (NFR-RELP-01, NFR-RELP-03).
 
 ## Unit tests
 
@@ -162,8 +171,9 @@ the extension in the nested session (see [development.md](development.md#nested-
 
 ## Integration tests
 
-`make test-integration` (script: `tools/run-integration.sh`) stages the
-extension and starts a headless GNOME Shell (`--headless --wayland --no-x11
+`make test-integration` (script: `tools/run-integration.sh`) builds the
+release ZIP (`make pack`), installs it with `gnome-extensions install` into
+the isolated data directory below, as users install a release (T-034), and starts a headless GNOME Shell (`--headless --wayland --no-x11
 --virtual-monitor 2560x1600`, large enough for scale 2) inside `dbus-run-session`, with:
 
 - temporary `XDG_DATA_HOME` / `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` /

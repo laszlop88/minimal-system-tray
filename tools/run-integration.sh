@@ -9,7 +9,10 @@
 # Then enables and disables the staged extension CYCLES times and checks the
 # shell log.
 #
-# Usage: tools/run-integration.sh <staged-extension-dir>
+# Usage: tools/run-integration.sh <extension.zip | staged-extension-dir>
+#        A ZIP (as `make test-integration` passes, T-034) is installed with
+#        `gnome-extensions install` into the isolated data directory, as users
+#        install a release; a directory is copied.
 # Env:   CYCLES (default 3), STARTUP_TIMEOUT (default 30 s),
 #        LOAD_CYCLES (default 3; 50 for the full cleanup-under-load run, T-028)
 # Output: tests/integration/output/shell.log     GNOME Shell output
@@ -527,8 +530,13 @@ fi
 # --------------------------------------------------------------------------
 # Outer part: prepare an isolated environment, run, assert on the log.
 # --------------------------------------------------------------------------
-STAGE=${1:?usage: $0 <staged-extension-dir>}
-[[ -f "$STAGE/metadata.json" ]] || { echo "no metadata.json in $STAGE (run make stage)" >&2; exit 2; }
+SOURCE=${1:?usage: $0 <extension.zip | staged-extension-dir>}
+if [[ -f "$SOURCE" && "$SOURCE" == *.zip ]]; then
+    SOURCE=$(realpath "$SOURCE")
+elif [[ ! -f "$SOURCE/metadata.json" ]]; then
+    echo "$SOURCE is neither a ZIP nor a directory with metadata.json (run make pack)" >&2
+    exit 2
+fi
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 OUT_DIR=$REPO/tests/integration/output
@@ -550,7 +558,15 @@ trap cleanup EXIT
 
 mkdir -p "$WORK"/{data/gnome-shell/extensions,config,cache,state,runtime}
 chmod 700 "$WORK/runtime"
-cp -r "$STAGE" "$WORK/data/gnome-shell/extensions/$UUID"
+if [[ -f "$SOURCE" ]]; then
+    # Isolated cache and temp: the tool unpacks there before moving into place.
+    env -u DBUS_SESSION_BUS_ADDRESS TMPDIR="$WORK/cache" XDG_CACHE_HOME="$WORK/cache" \
+        XDG_DATA_HOME="$WORK/data" gnome-extensions install --force "$SOURCE"
+    [[ -f "$WORK/data/gnome-shell/extensions/$UUID/metadata.json" ]] ||
+        { echo "gnome-extensions install did not create $UUID" >&2; exit 1; }
+else
+    cp -r "$SOURCE" "$WORK/data/gnome-shell/extensions/$UUID"
+fi
 cp -r "$REPO/tests/integration/helper" "$WORK/data/gnome-shell/extensions/$HELPER_UUID"
 
 # Desktop file the mock item's SNI Id resolves to (FR-ID-03 via Shell.AppSystem).

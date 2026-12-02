@@ -460,11 +460,14 @@ moved to after the release (decided with the user on 2026-12-02).
 
 ### T-034: Package verification
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-RELP-03, NFR-DEP-*
 - **Acceptance criteria:**
   - `make pack` produces a ZIP containing exactly `RUNTIME_FILES` (no tests, docs, tooling or development files), checked by a script run in `make check`.
   - The headless integration test installs the extension from that ZIP and passes.
+- **ADRs:** none
+- **Commit:** `test(pack): verify the release ZIP (T-034)`
+- **Note:** the ZIP already held exactly the 26 runtime files; no packaging bug. `gnome-extensions install` needs its own `XDG_CACHE_HOME` in the isolated environment (it unpacks there, then moves into place; across file systems the move fails with "Can't recursively copy directory"). Integration run 16 s from the ZIP.
 
 ### T-036: User documentation
 

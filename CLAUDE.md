@@ -89,8 +89,9 @@ The source of truth for behaviour is `docs/requirements/functional.md` and
 | `make lint` | ESLint |
 | `make test` | Node unit tests (`tests/unit/**/*.test.js`) |
 | `make test-dbus` | gjs D-Bus tests on a private bus (`tests/dbus/*.test.js`) |
-| `make check` | lint + test + test-dbus; required before every commit (hook-enforced) |
-| `make test-integration` | headless nested shell tests (slow, not in check) |
+| `make check` | lint + test + test-dbus + check-package; required before every commit (hook-enforced) |
+| `make check-package` | build the ZIP and check it holds exactly the tracked runtime files |
+| `make test-integration` | headless nested shell tests from the release ZIP (slow, not in check) |
 | `make nested` | interactive nested shell (needs `mutter-devkit`); ask first |
 | `make install` / `make pack` | copy to extensions dir / build ZIP |
 

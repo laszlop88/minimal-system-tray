@@ -16,13 +16,14 @@ RUNTIME_FILES := metadata.json extension.js stylesheet.css stylesheet-dark.css s
 TEST_TIMEOUT        := 60
 INTEGRATION_TIMEOUT := 90
 
-.PHONY: help lint test test-dbus check test-integration nested stage install uninstall pack clean
+.PHONY: help lint test test-dbus check check-package test-integration nested stage install uninstall pack clean
 
 help:
 	@echo "make lint              ESLint over the whole repository"
 	@echo "make test              Unit tests (Node, no GNOME Shell needed)"
 	@echo "make test-dbus         D-Bus tests in an isolated dbus-run-session"
-	@echo "make check             lint + test + test-dbus (required before every commit)"
+	@echo "make check             lint + test + test-dbus + check-package (required before every commit)"
+	@echo "make check-package     Build the ZIP and check it holds exactly the runtime files"
 	@echo "make test-integration  Headless nested GNOME Shell integration tests"
 	@echo "make nested            Interactive nested GNOME Shell (needs mutter-devkit)"
 	@echo "make install           Copy the extension into $(INSTALL_DIR)"
@@ -43,10 +44,15 @@ test:
 test-dbus:
 	GIO_USE_VFS=local timeout $(TEST_TIMEOUT) dbus-run-session -- gjs -m tests/dbus/run.js
 
-check: lint test test-dbus
+check: lint test test-dbus check-package
 
-test-integration: stage
-	timeout $(INTEGRATION_TIMEOUT) tools/run-integration.sh "$(STAGE_DIR)"
+ZIP := $(BUILD_DIR)/$(UUID).shell-extension.zip
+
+check-package: pack
+	tools/check-package.sh "$(ZIP)" $(RUNTIME_FILES)
+
+test-integration: pack
+	timeout $(INTEGRATION_TIMEOUT) tools/run-integration.sh "$(ZIP)"
 
 nested: install
 	tools/run-nested-shell.sh
@@ -74,7 +80,7 @@ uninstall:
 pack: stage
 	cd "$(STAGE_DIR)" && gnome-extensions pack --force --out-dir=.. \
 		$(foreach f,$(filter-out metadata.json extension.js stylesheet.css,$(RUNTIME_FILES)),$(if $(wildcard $(STAGE_DIR)/$(f)),--extra-source=$(f)))
-	@echo "Built $(BUILD_DIR)/$(UUID).shell-extension.zip"
+	@echo "Built $(ZIP)"
 
 clean:
 	rm -rf "$(BUILD_DIR)" coverage

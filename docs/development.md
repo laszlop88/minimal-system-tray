@@ -21,7 +21,8 @@ First run: `npm install` (or any `make lint`, which installs dev dependencies).
 | `make lint` | ESLint over the repository |
 | `make test` | Unit tests under Node (no GNOME needed), with coverage report |
 | `make test-dbus` | D-Bus tests under gjs on a private `dbus-run-session` bus |
-| `make check` | `lint` + `test` + `test-dbus`; **must pass before every commit** |
+| `make check` | `lint` + `test` + `test-dbus` + `check-package`; **must pass before every commit** |
+| `make check-package` | Build the ZIP and check it holds exactly the tracked runtime files |
 | `make test-integration` | Headless GNOME Shell: enable/disable cycles, log checks (isolated settings) |
 | `make nested` | Install, then start an interactive nested GNOME Shell |
 | `make install` / `make uninstall` | Copy the runtime files to / remove them from `~/.local/share/gnome-shell/extensions/<uuid>/` |

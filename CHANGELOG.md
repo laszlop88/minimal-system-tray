@@ -175,6 +175,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   environment, application kinds and results, and the known limitations
   (Wayland only, no XEmbed, no menus, one tray at a time, Snap tested with
   fixtures only, non-public Shell API); linked from the README.
+- Package check (T-034): `make check-package`, part of `make check`, builds
+  the ZIP and fails if it holds anything other than the tracked runtime
+  files or its version differs from `package.json`. `make test-integration`
+  now installs that ZIP with `gnome-extensions install`, as users would.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 
