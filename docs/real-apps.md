@@ -84,12 +84,12 @@ For each step, the log line to look for is given in `code`.
 
 ## Results
 
-Tested by: _____ on _____ (GNOME Shell 51.x, distribution _____).
+Tested by the maintainer on 2026-12-02 (GNOME Shell 51.1, Fedora 45), in their own session.
 
 | Application | Kind | Tray icon | Desktop ID / step | Raise (2) | Focused click (3) | No window (4) | Notification route / dot (6) | Restart (7) | Lock (8) |
 |---|---|---|---|---|---|---|---|---|---|
-| org.signal.Signal | Flatpak (Electron) | | | | | | | | |
-| md.obsidian.Obsidian | Flatpak (Electron) | | | | | | | | |
+| org.signal.Signal 8.36.0 | Flatpak (Electron) | yes, one icon (`sniId=Signal_status_icon_1`, themed icon name, no pixmaps) | `org.signal.signal` / `cgroup-flatpak`, depth 0 | ok (`outcome=raised`) | `outcome=activated`; Signal hides its window to the tray (FR-ACT-02 as intended) | `outcome=activated`; the window comes back | not tested (no notification arrived during the run; the portal route is known from the smoke run below) | ok: old item dropped on `owner vanished`, one icon with a new PID | ok: one icon after unlock, same bus name re-registered |
+| md.obsidian.Obsidian 1.15.1 | Flatpak (Electron) | no: running, but it registered no SNI item (no `item registered` line), so no icon is expected | – | – | – | – | not tested | – | – |
 | _host application, optional_ | host | | | | | | | | |
 | Snap | Snap | not tested with real applications; covered by `/proc` fixtures | | | | | | | |
 
@@ -105,6 +105,11 @@ Isolated smoke results (`tools/real-app-smoke.sh`, fresh profile):
 
 ## Notes
 
+- Signal (2026-12-02): attention (step 5) was not seen. Signal did not
+  switch its item to `NeedsAttention` during the run.
+- Obsidian (2026-12-02): it offers no tray icon of its own, so the
+  extension has nothing to show. Its notifications can still set a dot only
+  once it has an icon; the portal route is attributed (smoke run below).
 - Portal notifications from a Flatpak (`org.freedesktop.portal.Notification`)
   reach GNOME Shell through `org.gtk.Notifications` with the Flatpak's
   application ID, so they are attributed like GTK notifications (ADR 0013,

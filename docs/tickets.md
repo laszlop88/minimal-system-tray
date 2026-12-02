@@ -438,7 +438,7 @@ checklist (agreed on 2026-12-02).
 - **Acceptance criteria:**
   - At least Signal and Obsidian (Flatpak, Electron) and one host application are tested and recorded, including the portal notification question left open by T-020.
   - Bugs found are fixed generically (no application-specific logic), each with a regression test (`/proc` fixture or mock).
-- **Progress:** isolated smoke results for the five installed Flatpaks are recorded in [real-apps.md](real-apps.md) (portal route attributed for all; no tray icon with fresh profiles). Waiting for the manual checklist in a real session (Signal, Obsidian) by the user.
+- **Progress:** isolated smoke results for the five installed Flatpaks are recorded in [real-apps.md](real-apps.md) (portal route attributed for all; no tray icon with fresh profiles). Signal checked in a real session on 2026-12-02: icon, raise, focused click (hides to tray), no-window click, restart and screen lock all pass; no bugs found; attention and notification dot not observed (no trigger during the run). Obsidian registered no SNI item (it offers no tray icon), recorded as such. Remaining: a notification-dot check with Signal in a real session.
 
 ### T-033: Compatibility notes
 
