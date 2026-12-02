@@ -10,14 +10,7 @@ import {
     decideClick,
     performClick,
 } from '../../src/core/clickActivation.js';
-
-function fakeLogger() {
-    const records = [];
-    const log = {records};
-    for (const level of ['debug', 'info', 'warn', 'error'])
-        log[level] = (message, context) => records.push({level, message, context});
-    return log;
-}
+import {fakeLogger} from '../helpers/fakeLogger.js';
 
 test('decision for every FR-ACT case', () => {
     // FR-ACT-01: windows, not focused -> raise

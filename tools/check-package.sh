@@ -17,7 +17,7 @@ shift
 
 cd "$(dirname "$0")/.."
 
-expected=$(git ls-files -- "$@" | grep -v '\.gitkeep$' | sort)
+expected=$(git ls-files -- "$@" | sort)
 actual=$(unzip -Z1 "$ZIP" | grep -v '/$' | sort)
 
 [[ -n "$expected" ]] || { echo "no tracked runtime files found" >&2; exit 1; }

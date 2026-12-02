@@ -12,11 +12,6 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-export const PlacementMode = Object.freeze({
-    BEFORE_QUICK_SETTINGS: 'before-quick-settings',
-    FALLBACK_RIGHT_BOX: 'fallback-right-box',
-});
-
 export class PanelPlacement {
     /**
      * @param {object} options options
@@ -25,17 +20,11 @@ export class PanelPlacement {
     constructor({logger}) {
         this._log = logger;
         this._container = null;
-        this._mode = null;
     }
 
     /** @returns {St.BoxLayout|null} the tray container while inserted */
     get container() {
         return this._container;
-    }
-
-    /** @returns {string|null} one of PlacementMode while inserted */
-    get mode() {
-        return this._mode;
     }
 
     /**
@@ -55,17 +44,18 @@ export class PanelPlacement {
 
         const anchor = Main.panel.statusArea?.quickSettings?.container ?? null;
         const parent = anchor?.get_parent() ?? null;
+        let mode;
         if (parent) {
             parent.insert_child_below(this._container, anchor);
-            this._mode = PlacementMode.BEFORE_QUICK_SETTINGS;
+            mode = 'before-quick-settings';
         } else {
             Main.panel._rightBox.add_child(this._container);
-            this._mode = PlacementMode.FALLBACK_RIGHT_BOX;
+            mode = 'fallback-right-box';
             this._log.warn('Quick Settings not found; tray appended to the right panel box',
                 {operation: 'insert'});
         }
 
-        this._log.info('tray container placed', {mode: this._mode, ...this.describe()});
+        this._log.info('tray container placed', {mode, ...this.describe()});
         return this._container;
     }
 
@@ -95,7 +85,6 @@ export class PanelPlacement {
         this._container.get_parent()?.remove_child(this._container);
         this._container.destroy();
         this._container = null;
-        this._mode = null;
         this._log.info('tray container removed');
     }
 }

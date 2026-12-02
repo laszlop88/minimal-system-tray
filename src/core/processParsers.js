@@ -24,8 +24,8 @@ export function unescapeUnitName(s) {
  * Literal `-` only separates fields; dashes inside IDs are escaped.
  *
  * @param {string} unit unit name, e.g. `app-gnome-org.gnome.Foo-123.scope`
- * @returns {{kind: 'flatpak'|'app'|'snap', appId: string, launcher?: string,
- *   snapName?: string, snapApp?: string}|null} parsed unit or null
+ * @returns {{kind: 'flatpak'|'app'|'snap', appId: string,
+ *   launcher?: string}|null} parsed unit or null
  */
 export function parseAppUnit(unit) {
     if (typeof unit !== 'string')
@@ -34,7 +34,7 @@ export function parseAppUnit(unit) {
     const snap = /^snap\.([^.]+)\.([^.]+?)(?:-[^.]*)?\.(?:scope|service)$/.exec(unit);
     if (snap) {
         const [, snapName, snapApp] = snap;
-        return {kind: 'snap', appId: `${snapName}_${snapApp}`, snapName, snapApp};
+        return {kind: 'snap', appId: `${snapName}_${snapApp}`};
     }
 
     let body;
@@ -99,14 +99,14 @@ export function parseCgroup(text) {
 }
 
 /**
- * Parse /proc/<pid>/stat. The command name is in parentheses and may itself
- * contain spaces and parentheses, so fields are split after the last `)`.
+ * Parent PID from the contents of /proc/<pid>/stat. The command name is in
+ * parentheses and may itself contain spaces and parentheses, so fields are
+ * split after the last `)`.
  *
  * @param {string} text file contents
- * @returns {{pid: number, comm: string, state: string, ppid: number}|null}
- *   parsed fields or null when malformed
+ * @returns {number|null} parent PID or null when malformed
  */
-export function parseStat(text) {
+export function parseParentPid(text) {
     if (typeof text !== 'string')
         return null;
     const open = text.indexOf('(');
@@ -114,13 +114,11 @@ export function parseStat(text) {
     if (open <= 0 || close < open)
         return null;
     const pid = Number.parseInt(text.slice(0, open).trim(), 10);
-    const comm = text.slice(open + 1, close);
     const rest = text.slice(close + 1).trim().split(/\s+/);
-    const state = rest[0];
     const ppid = Number.parseInt(rest[1], 10);
-    if (!Number.isInteger(pid) || !state || !Number.isInteger(ppid))
+    if (!Number.isInteger(pid) || !rest[0] || !Number.isInteger(ppid))
         return null;
-    return {pid, comm, state, ppid};
+    return ppid;
 }
 
 /**

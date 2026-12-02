@@ -10,7 +10,7 @@
 // normalized by src/core/statusNotifierState.js; consumers receive the
 // normalized state and the list of changed keys.
 //
-// activate() / secondaryActivate() call the item's methods and resolve to a
+// activate() calls the item's Activate method and resolves to a
 // result object instead of rejecting, so a failing item (UnknownMethod,
 // timeout, vanished name) is an ordinary outcome for the click logic.
 
@@ -114,17 +114,6 @@ export class StatusNotifierItemProxy {
      */
     activate(x, y) {
         return this._callItem('Activate', x, y);
-    }
-
-    /**
-     * Call SNI SecondaryActivate(x, y).
-     *
-     * @param {number} x screen x of the click
-     * @param {number} y screen y of the click
-     * @returns {Promise<{ok: boolean, error?: Error, dbusError?: string}>} result
-     */
-    secondaryActivate(x, y) {
-        return this._callItem('SecondaryActivate', x, y);
     }
 
     /** Unsubscribe, cancel pending work and forget the state. */

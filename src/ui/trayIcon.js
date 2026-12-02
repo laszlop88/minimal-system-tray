@@ -57,10 +57,10 @@ export class TrayIcon {
      * @param {object} options options
      * @param {object} options.logger logger (category TrayIcon)
      * @param {St.IconTheme} options.defaultIconTheme shared default theme
-     * @param {string} [options.itemId] for logs only
-     * @param {Function} [options.onClicked] (actor) on a primary click
+     * @param {string} options.itemId for logs only
+     * @param {Function} options.onClicked (actor) on a primary click
      */
-    constructor({logger, defaultIconTheme, itemId = '', onClicked}) {
+    constructor({logger, defaultIconTheme, itemId, onClicked}) {
         this._log = logger;
         this._defaultTheme = defaultIconTheme;
         this._itemId = itemId;
@@ -91,15 +91,13 @@ export class TrayIcon {
             child: this._stack,
         });
         // St.Button ends its own press grab before emitting `clicked`.
-        if (onClicked) {
-            this.actor.connect('clicked', () => {
-                try {
-                    onClicked(this.actor);
-                } catch (error) {
-                    this._log.error('click handler failed', {operation: 'click', itemId: this._itemId, error});
-                }
-            });
-        }
+        this.actor.connect('clicked', () => {
+            try {
+                onClicked(this.actor);
+            } catch (error) {
+                this._log.error('click handler failed', {operation: 'click', itemId: this._itemId, error});
+            }
+        });
 
         // The theme node (icon-size) and resource scale are known only once
         // the actor is on stage; both can change later (text scaling, moving
@@ -215,11 +213,9 @@ export class TrayIcon {
                 this._stack.add_child(current.actor);
             }
         }
-        if (current.actor) {
-            if (current.size !== size) {
-                current.actor.set_size(size, size);
-                current.size = size;
-            }
+        if (current.actor && current.size !== size) {
+            current.actor.set_size(size, size);
+            current.size = size;
         }
     }
 

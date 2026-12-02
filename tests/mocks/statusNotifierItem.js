@@ -20,9 +20,9 @@ import GLib from 'gi://GLib';
 export const SNI_INTERFACE = 'org.kde.StatusNotifierItem';
 export const WATCHER_NAME = 'org.kde.StatusNotifierWatcher';
 export const WATCHER_PATH = '/StatusNotifierWatcher';
-export const DEFAULT_ITEM_PATH = '/StatusNotifierItem';
+const DEFAULT_ITEM_PATH = '/StatusNotifierItem';
 
-export const SNI_XML = `
+const SNI_XML = `
 <node>
   <interface name="org.kde.StatusNotifierItem">
     <property name="Category" type="s" access="read"/>
@@ -99,6 +99,30 @@ function openPrivateConnection() {
         null, null);
 }
 
+function registerWithWatcher(connection, service) {
+    return new Promise((resolve, reject) => {
+        connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
+            'RegisterStatusNotifierItem', new GLib.Variant('(s)', [service]),
+            null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
+                try {
+                    conn.call_finish(res);
+                    resolve();
+                } catch (e) {
+                    reject(e);
+                }
+            });
+    });
+}
+
+function uniqueNameOf(connection) {
+    return connection?.get_unique_name() ?? null;
+}
+
+function closeConnection(connection, exported) {
+    exported?.unexport();
+    connection.close_sync(null);
+}
+
 function busCall(connection, method, params, replyType) {
     return connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
         'org.freedesktop.DBus', method, params,
@@ -141,7 +165,7 @@ export class MockStatusNotifierItem {
 
     /** @returns {string} the unique bus name of the mock's connection */
     get uniqueName() {
-        return this.connection?.get_unique_name() ?? null;
+        return uniqueNameOf(this.connection);
     }
 
     /** Open a private connection, export the item and own its bus name. */
@@ -185,18 +209,7 @@ export class MockStatusNotifierItem {
         this._registerForm = form;
         this.registrations++;
         const arg = form === 'service' ? this.busName ?? this.uniqueName : this.objectPath;
-        return new Promise((resolve, reject) => {
-            this.connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
-                'RegisterStatusNotifierItem', new GLib.Variant('(s)', [arg]),
-                null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
-                    try {
-                        conn.call_finish(res);
-                        resolve();
-                    } catch (e) {
-                        reject(e);
-                    }
-                });
-        });
+        return registerWithWatcher(this.connection, arg);
     }
 
     /** Unexport, release the name and close the connection (= app exit). */
@@ -207,9 +220,8 @@ export class MockStatusNotifierItem {
             Gio.bus_unwatch_name(this._watcherWatch);
             this._watcherWatch = 0;
         }
-        this._exported?.unexport();
+        closeConnection(this.connection, this._exported);
         this._exported = null;
-        this.connection.close_sync(null);
         this.connection = null;
     }
 
@@ -240,24 +252,9 @@ export class MockStatusNotifierItem {
         this._emit('NewAttentionIcon');
     }
 
-    setAttentionIconPixmap(pixmaps) {
-        this.props.attentionIconPixmap = pixmaps;
-        this._emit('NewAttentionIcon');
-    }
-
     setOverlayIconName(name) {
         this.props.overlayIconName = name;
         this._emit('NewOverlayIcon');
-    }
-
-    setOverlayIconPixmap(pixmaps) {
-        this.props.overlayIconPixmap = pixmaps;
-        this._emit('NewOverlayIcon');
-    }
-
-    setToolTip(toolTip) {
-        this.props.toolTip = toolTip;
-        this._emit('NewToolTip');
     }
 
     // --- internals ---------------------------------------------------------------
@@ -340,7 +337,7 @@ export class RawStatusNotifierItem {
     }
 
     get uniqueName() {
-        return this.connection?.get_unique_name() ?? null;
+        return uniqueNameOf(this.connection);
     }
 
     start() {
@@ -360,26 +357,14 @@ export class RawStatusNotifierItem {
 
     /** Register by object path (the unique name is the service). */
     register() {
-        return new Promise((resolve, reject) => {
-            this.connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
-                'RegisterStatusNotifierItem', new GLib.Variant('(s)', [this.objectPath]),
-                null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
-                    try {
-                        conn.call_finish(res);
-                        resolve();
-                    } catch (e) {
-                        reject(e);
-                    }
-                });
-        });
+        return registerWithWatcher(this.connection, this.objectPath);
     }
 
     stop() {
         if (!this.connection)
             return;
-        this._exported?.unexport();
+        closeConnection(this.connection, this._exported);
         this._exported = null;
-        this.connection.close_sync(null);
         this.connection = null;
     }
 }

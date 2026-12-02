@@ -5,13 +5,12 @@ import assert from 'node:assert/strict';
 
 import {NotificationDots, classifyArrival} from '../../src/core/notificationDots.js';
 import {canonicalDesktopId} from '../../src/core/applicationIdentity.js';
+import {fakeLogger} from '../helpers/fakeLogger.js';
 
 function setup({focused = null} = {}) {
     const changes = [];
-    const records = [];
-    const logger = {};
-    for (const level of ['debug', 'info', 'warn', 'error'])
-        logger[level] = (message, context) => records.push({level, message, context});
+    const logger = fakeLogger();
+    const {records} = logger;
     const state = {focused};
     const dots = new NotificationDots({
         isFocused: id => state.focused === id,

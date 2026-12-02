@@ -125,7 +125,7 @@ export class ApplicationIdentityResolver {
             result = await this._resolveProcessChain(pid, busName);
         result ??= this._resolveByName(sni);
         result ??= {desktopId: null, step: Step.UNRESOLVED, depth: 0};
-        result.pid = pid ?? null;
+        result.pid = pid;
 
         if (result.desktopId) {
             this._log.info('application identity resolved', {
@@ -152,7 +152,7 @@ export class ApplicationIdentityResolver {
             const unit = await this._safe('readCgroup', () => this._proc.readCgroup(pid), busName);
             const fromCgroup = canonicalDesktopId(unit?.appId);
             if (fromCgroup)
-                return {desktopId: fromCgroup, step: CGROUP_STEPS[unit.kind] ?? Step.CGROUP_APP, depth};
+                return {desktopId: fromCgroup, step: CGROUP_STEPS[unit.kind], depth};
 
             const fromFlatpak = canonicalDesktopId(
                 await this._safe('readFlatpakInfo', () => this._proc.readFlatpakInfo(pid), busName));

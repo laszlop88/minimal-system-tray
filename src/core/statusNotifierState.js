@@ -8,21 +8,18 @@
 // item, plus a list of problems for the caller to log. Malformed or missing
 // values never throw; they fall back to safe defaults.
 
-export const STATUSES = Object.freeze(['Active', 'Passive', 'NeedsAttention']);
+const STATUSES = Object.freeze(['Active', 'Passive', 'NeedsAttention']);
 
 /** Properties to refresh for each SNI change signal. */
 export const SIGNAL_PROPERTIES = Object.freeze({
     NewTitle: ['Title'],
     NewIcon: ['IconName', 'IconPixmap'],
-    NewAttentionIcon: ['AttentionIconName', 'AttentionIconPixmap', 'AttentionMovieName'],
+    NewAttentionIcon: ['AttentionIconName', 'AttentionIconPixmap'],
     NewOverlayIcon: ['OverlayIconName', 'OverlayIconPixmap'],
-    NewToolTip: ['ToolTip'],
     NewStatus: ['Status'],
     NewIconThemePath: ['IconThemePath'],
-    NewMenu: ['Menu'],
 });
 
-const NO_MENU = '/NO_DBUSMENU';
 const MAX_PIXMAP_SIDE = 1024;
 
 function isString(v) {
@@ -118,49 +115,14 @@ export function normalizeProperties(raw) {
         status = 'Active';
     }
 
-    let windowId = props.WindowId ?? 0;
-    if (!Number.isInteger(windowId)) {
-        problems.push('WindowId has wrong type');
-        windowId = 0;
-    }
-
-    let itemIsMenu = props.ItemIsMenu ?? false;
-    if (typeof itemIsMenu !== 'boolean') {
-        problems.push('ItemIsMenu has wrong type');
-        itemIsMenu = false;
-    }
-
-    let toolTip = {iconName: '', pixmaps: [], title: '', description: ''};
-    if (props.ToolTip !== undefined) {
-        const t = props.ToolTip;
-        if (Array.isArray(t) && t.length === 4 && isString(t[0]) && isString(t[2]) && isString(t[3])) {
-            toolTip = {
-                iconName: t[0],
-                pixmaps: normalizePixmaps(t[1]).list,
-                title: t[2],
-                description: t[3],
-            };
-        } else {
-            problems.push('ToolTip is malformed');
-        }
-    }
-
-    const menu = str('Menu', NO_MENU);
-
     const state = {
         id: str('Id'),
-        category: str('Category', 'ApplicationStatus'),
         title: str('Title'),
         status,
-        windowId,
         iconThemePath: str('IconThemePath'),
         icon: {name: str('IconName'), pixmaps: pixmaps('IconPixmap')},
         attentionIcon: {name: str('AttentionIconName'), pixmaps: pixmaps('AttentionIconPixmap')},
-        attentionMovieName: str('AttentionMovieName'),
         overlayIcon: {name: str('OverlayIconName'), pixmaps: pixmaps('OverlayIconPixmap')},
-        toolTip,
-        itemIsMenu,
-        menu: menu === '' || menu === '/' ? NO_MENU : menu,
     };
 
     if (state.icon.name === '' && state.icon.pixmaps.length === 0)
@@ -210,9 +172,6 @@ export function changedKeys(before, after) {
         let same;
         if (key === 'icon' || key === 'attentionIcon' || key === 'overlayIcon')
             same = iconEqual(a, b);
-        else if (key === 'toolTip')
-            same = a.iconName === b.iconName && a.title === b.title &&
-                a.description === b.description && pixmapsEqual(a.pixmaps, b.pixmaps);
         else
             same = a === b;
         if (!same)

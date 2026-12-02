@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Simplified the code base without changing behaviour: removed unused
+  options, accessors and exports (`onActiveChanged`, the activation click
+  hook, `secondaryActivate()`, `getLevel`/`isDebugEnabled`, `PlacementMode`,
+  test-only registry and binder accessors), stopped normalizing SNI
+  properties nothing reads (tool tip, menu, window ID, category, attention
+  movie), and removed redundant tests and duplicated test helpers.
+
 ## [0.1.0] - 2026-12-02
 
 First release, for GNOME Shell 51 on Wayland.

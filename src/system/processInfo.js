@@ -11,7 +11,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {parseCgroup, parseFlatpakInfo, parseStat} from '../core/processParsers.js';
+import {parseCgroup, parseFlatpakInfo, parseParentPid} from '../core/processParsers.js';
 
 const CALL_TIMEOUT_MS = 5000;
 
@@ -58,10 +58,8 @@ export class ProcessInfo {
     /** @returns {Promise<number|null>} parent PID, null at init/kthreadd or on error */
     async readParentPid(pid) {
         const text = await this._read(pid, 'stat');
-        const stat = text === null ? null : parseStat(text);
-        if (!stat || stat.ppid <= 1)
-            return null;
-        return stat.ppid;
+        const ppid = text === null ? null : parseParentPid(text);
+        return ppid === null || ppid <= 1 ? null : ppid;
     }
 
     /** @returns {Promise<string|null>} Flatpak app ID from .flatpak-info */

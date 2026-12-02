@@ -4,22 +4,7 @@ import {test, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 
 import {CleanupTracker} from '../../src/core/cleanupTracker.js';
-
-function fakeLogger() {
-    const records = [];
-    const make = level => (message, context) => records.push({
-        level,
-        message: typeof message === 'function' ? message() : message,
-        context,
-    });
-    return {
-        records,
-        debug: make('debug'),
-        info: make('info'),
-        warn: make('warn'),
-        error: make('error'),
-    };
-}
+import {fakeLogger} from '../helpers/fakeLogger.js';
 
 let logger;
 let tracker;

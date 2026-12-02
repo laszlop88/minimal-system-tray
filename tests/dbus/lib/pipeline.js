@@ -26,12 +26,14 @@ export const APP = 'org.example.crashy';
  * @param {object} [options] options
  * @param {Function} [options.beforePid] awaited before each PID lookup
  * @param {number} [options.callTimeout] item call timeout in ms
+ * @param {string[]} [options.knownApps] app IDs the shell can look up by name
  */
-export function startPipeline({beforePid = async () => {}, callTimeout} = {}) {
+export function startPipeline({beforePid = async () => {}, callTimeout, knownApps = []} = {}) {
     const connection = sessionBus();
     const log = captureLogger();
     const events = [];
     const appPids = new Set();
+    const known = new Map(knownApps.map(a => [a.toLowerCase(), `${a}.desktop`]));
     const processInfo = new ProcessInfo({connection, logger: log, procRoot: '/nonexistent'});
     const identity = new ApplicationIdentityResolver({
         processInfo: {
@@ -45,7 +47,7 @@ export function startPipeline({beforePid = async () => {}, callTimeout} = {}) {
         },
         shellApps: {
             appIdForPid: pid => appPids.has(pid) ? `${APP}.desktop` : null,
-            lookupDesktopId: () => null,
+            lookupDesktopId: c => known.get(c.toLowerCase()) ?? null,
         },
         logger: log,
     });

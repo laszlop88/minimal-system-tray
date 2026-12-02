@@ -16,7 +16,7 @@ export function test(name, fn) {
     tests.push({name, fn});
 }
 
-export class AssertionError extends Error {
+class AssertionError extends Error {
     constructor(message) {
         super(message);
         this.name = 'AssertionError';

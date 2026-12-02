@@ -50,14 +50,12 @@ export class StatusNotifierWatcher {
      * @param {object} options.logger logger (category SNIWatcher)
      * @param {Function} [options.onItemAdded] called with {id, busName, objectPath}
      * @param {Function} [options.onItemRemoved] called with {id, busName, objectPath}
-     * @param {Function} [options.onActiveChanged] called with a boolean
      */
-    constructor({connection, logger, onItemAdded, onItemRemoved, onActiveChanged}) {
+    constructor({connection, logger, onItemAdded, onItemRemoved}) {
         this._connection = connection;
         this._log = logger;
         this._onItemAdded = onItemAdded ?? (() => {});
         this._onItemRemoved = onItemRemoved ?? (() => {});
-        this._onActiveChanged = onActiveChanged ?? (() => {});
 
         this._registry = new ItemRegistry();
         this._nameWatches = new Map(); // busName -> release function
@@ -118,7 +116,6 @@ export class StatusNotifierWatcher {
         this._log.info('watcher name acquired', {busName: WATCHER_NAME});
         this._exported?.emit_signal('StatusNotifierHostRegistered', null);
         this._emitItemsChanged();
-        this._onActiveChanged(true);
         this._scanExistingItems();
     }
 
@@ -128,8 +125,7 @@ export class StatusNotifierWatcher {
             this._log.warn('watcher name lost; tray emptied, waiting in line',
                 {busName: WATCHER_NAME});
             this._dropAll('name lost');
-            this._onActiveChanged(false);
-        } else if (!this._queuedWarned && this._started) {
+        } else if (!this._queuedWarned) {
             this._queuedWarned = true;
             this._log.warn('another process owns the watcher name; waiting in line (ADR 0010)',
                 {busName: WATCHER_NAME});

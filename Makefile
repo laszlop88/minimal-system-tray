@@ -57,14 +57,11 @@ test-integration: pack
 nested: install
 	tools/run-nested-shell.sh
 
-# Copy exactly RUNTIME_FILES into the staging directory, without placeholders.
+# Copy exactly RUNTIME_FILES into the staging directory.
 stage:
 	rm -rf "$(STAGE_DIR)"
 	mkdir -p "$(STAGE_DIR)"
 	cp -r $(RUNTIME_FILES) "$(STAGE_DIR)/"
-	find "$(STAGE_DIR)" -name .gitkeep -delete
-	find "$(STAGE_DIR)" -type d -empty -delete
-	mkdir -p "$(STAGE_DIR)"
 
 install: stage
 	rm -rf "$(INSTALL_DIR)"

@@ -41,14 +41,11 @@ export class AppActivation {
      * @param {object} options.logger logger (category AppActivation)
      * @param {Function} options.entryFor (itemId) -> tray entry or null
      * @param {Function} options.activateItem async (itemId, x, y) -> result
-     * @param {Function} [options.onClicked] ({itemId, desktopId}) after every
-     *   click; the hook for clearing notification counts (FR-ACT-07, phase 4)
      */
-    constructor({logger, entryFor, activateItem, onClicked}) {
+    constructor({logger, entryFor, activateItem}) {
         this._log = logger;
         this._entryFor = entryFor;
         this._activateItem = activateItem;
-        this._onClicked = onClicked ?? (() => {});
         this._tracker = Shell.WindowTracker.get_default();
         this._appSystem = Shell.AppSystem.get_default();
         this._destroyed = false;
@@ -107,11 +104,6 @@ export class AppActivation {
             focused: appInfo?.focused ?? false,
         });
 
-        try {
-            this._onClicked({itemId, desktopId});
-        } catch (error) {
-            this._log.error('click hook failed', {operation: 'onClicked', itemId, error});
-        }
         return outcome;
     }
 

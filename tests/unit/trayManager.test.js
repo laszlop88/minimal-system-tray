@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
 import {TrayManager} from '../../src/core/trayManager.js';
+import {fakeLogger} from '../helpers/fakeLogger.js';
 
 function deferred() {
     let resolve, reject;
@@ -25,10 +26,8 @@ function setup({inits = {}, failing = new Set(), identityFor = () => ({desktopId
     const proxies = [];
     const forgotten = [];
     const events = [];
-    const records = [];
-    const log = {};
-    for (const level of ['debug', 'info', 'warn', 'error'])
-        log[level] = (message, context) => records.push({level, message, context});
+    const log = fakeLogger();
+    const {records} = log;
 
     const manager = new TrayManager({
         createItemProxy: ({busName, objectPath, onChanged}) => {
@@ -143,7 +142,7 @@ test('an init failure after removal is logged at debug only', async () => {
     await adding;
     assert.equal(manager.size, 0);
     assert.ok(!records.some(r => r.level === 'warn' || r.level === 'error'));
-    assert.ok(records.some(r => r.level === 'debug' && /abandoned/.test(r.message())));
+    assert.ok(records.some(r => r.level === 'debug' && /abandoned/.test(r.message)));
 });
 
 test('a restart under the same bus name during setup is published once, with the new identity', async () => {
@@ -231,16 +230,11 @@ test('a throwing listener is logged and does not break the manager', async () =>
     assert.ok(records.some(r => r.level === 'error' && r.message === 'tray listener failed'));
 });
 
-test('entries() returns copies', async () => {
+test('entries() and entry() return copies; entry() only for published entries', async () => {
     const {manager} = setup();
     await manager.itemAdded(item(1));
     manager.entries()[0].desktopId = 'mutated';
     assert.equal(manager.entries()[0].desktopId, 'org.example.chat');
-});
-
-test('entry() returns a copy of a published entry only', async () => {
-    const {manager} = setup();
-    await manager.itemAdded(item(1));
     const e = manager.entry(item(1).id);
     assert.equal(e.desktopId, 'org.example.chat');
     e.desktopId = 'changed';

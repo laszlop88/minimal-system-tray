@@ -98,10 +98,11 @@ export default class MinimalSystemTrayExtension extends Extension {
         // Released before the container, so every icon is destroyed explicitly.
         this._tracker.add('tray icons', () => binder.destroy());
 
+        const identityLogger = createLogger('AppIdentity');
         const identity = new ApplicationIdentityResolver({
-            processInfo: new ProcessInfo({connection, logger: createLogger('AppIdentity')}),
+            processInfo: new ProcessInfo({connection, logger: identityLogger}),
             shellApps: createShellApps(),
-            logger: createLogger('AppIdentity'),
+            logger: identityLogger,
         });
         this._tracker.add('identity cache', () => identity.clear());
 

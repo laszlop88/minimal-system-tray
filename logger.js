@@ -79,11 +79,6 @@ export function setLevel(level) {
     config.level = level;
 }
 
-/** @returns {number} the current minimum level */
-export function getLevel() {
-    return config.level;
-}
-
 /**
  * Replace the output sinks. A sink is a function receiving a record:
  * {level, levelName, category, message, context, error}.
@@ -332,8 +327,7 @@ function write(category, level, message, context) {
  *     log.warn('Activate() failed', {operation: 'activate', busName, error: e});
  *
  * @param {string} category one of CATEGORIES
- * @returns {{debug: Function, info: Function, warn: Function, error: Function,
- *   isDebugEnabled: Function, category: string}} logger
+ * @returns {{debug: Function, info: Function, warn: Function, error: Function}} logger
  */
 export function createLogger(category) {
     if (!CATEGORIES.includes(category) && !warnedCategories.has(category)) {
@@ -342,11 +336,9 @@ export function createLogger(category) {
     }
 
     return Object.freeze({
-        category,
         debug: (message, context) => write(category, Level.DEBUG, message, context),
         info: (message, context) => write(category, Level.INFO, message, context),
         warn: (message, context) => write(category, Level.WARN, message, context),
         error: (message, context) => write(category, Level.ERROR, message, context),
-        isDebugEnabled: () => config.level <= Level.DEBUG,
     });
 }

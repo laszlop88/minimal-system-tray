@@ -75,7 +75,7 @@ We will take option 4:
   cleared, restart. Results are read from the extension's own log lines,
   which contain IDs only (NFR-PRIV-04); a `journalctl` filter for those lines
   is given, and no notification content is recorded.
-- **`tools/real-app-smoke.sh <app-id> [args]`** runs one installed Flatpak in
+- **`tools/real-app-smoke.sh <stage-dir> <app-id> [args]`** runs one installed Flatpak in
   the isolated headless shell (private bus, temporary `HOME`), sends one
   portal notification with placeholder text from inside its sandbox, and
   reports the extension's log lines, the app's cgroup scope and a tray

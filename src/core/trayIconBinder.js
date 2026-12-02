@@ -15,13 +15,13 @@
 // where `index` is the position among the icons shown at that moment.
 
 /** Changed keys that affect what an icon draws (status: FR-ATT-04; notificationDot: FR-NDOT). */
-export const ICON_KEYS = Object.freeze(['icon', 'attentionIcon', 'overlayIcon', 'iconThemePath', 'status', 'notificationDot']);
+const ICON_KEYS = Object.freeze(['icon', 'attentionIcon', 'overlayIcon', 'iconThemePath', 'status', 'notificationDot']);
 
 /**
  * @param {object} entry tray entry
  * @returns {object} input for the view's setIcons()
  */
-export function iconInput(entry) {
+function iconInput(entry) {
     const state = entry.state;
     return {
         icon: state.icon,
@@ -46,11 +46,6 @@ export class TrayIconBinder {
         this._log = logger;
         this._icons = new Map(); // itemId -> view
         this._destroyed = false;
-    }
-
-    /** @returns {number} icons currently shown */
-    get size() {
-        return this._icons.size;
     }
 
     /** @param {object} entry tray entry */

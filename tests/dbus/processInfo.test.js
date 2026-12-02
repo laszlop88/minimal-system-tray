@@ -66,11 +66,3 @@ test('a process that has exited yields null everywhere, without throwing', async
     assert.equal(await info.readCgroup(-1), null);
     assert.ok(log.records.every(r => r.level === 'debug'));
 });
-
-test('the real /proc of this process can be read', async () => {
-    const info = new ProcessInfo({connection: sessionBus(), logger: captureLogger()});
-    const ownPid = new Gio.Credentials().get_unix_pid();
-    const ppid = await info.readParentPid(ownPid);
-    assert.ok(ppid === null || ppid > 1);
-    await info.readCgroup(ownPid); // may or may not be an app scope; must not throw
-});

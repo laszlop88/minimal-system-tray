@@ -13,7 +13,6 @@ import {
     createLogger,
     describeError,
     formatRecord,
-    getLevel,
     resetLogging,
     setLevel,
     setSinks,
@@ -34,11 +33,6 @@ afterEach(() => {
 
 // --- levels ----------------------------------------------------------------
 
-test('INFO is the default level', () => {
-    resetLogging();
-    assert.equal(getLevel(), Level.INFO);
-});
-
 test('messages below the level are dropped', () => {
     const log = createLogger('SNIItem');
     log.debug('hidden');
@@ -54,7 +48,6 @@ test('setLevel(DEBUG) enables debug messages', () => {
     log.debug('visible');
     assert.equal(records.length, 1);
     assert.equal(records[0].levelName, 'DEBUG');
-    assert.equal(log.isDebugEnabled(), true);
 });
 
 test('setLevel(ERROR) keeps only errors', () => {
@@ -80,7 +73,6 @@ test('lazy message and context are not evaluated when the level is disabled', ()
     log.debug(message, context);
     assert.equal(message.mock.callCount(), 0);
     assert.equal(context.mock.callCount(), 0);
-    assert.equal(log.isDebugEnabled(), false);
 });
 
 test('lazy message and context are evaluated when enabled', () => {

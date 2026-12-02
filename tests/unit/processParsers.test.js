@@ -7,7 +7,7 @@ import {
     parseAppUnit,
     parseCgroup,
     parseFlatpakInfo,
-    parseStat,
+    parseParentPid,
     unescapeUnitName,
 } from '../../src/core/processParsers.js';
 
@@ -49,9 +49,9 @@ test('D-Bus activated service', () => {
 
 test('Snap units', () => {
     assert.deepEqual(parseAppUnit('snap.examplesnap.examplesnap-0b1c2d3e-aaaa-bbbb.scope'),
-        {kind: 'snap', appId: 'examplesnap_examplesnap', snapName: 'examplesnap', snapApp: 'examplesnap'});
+        {kind: 'snap', appId: 'examplesnap_examplesnap'});
     assert.deepEqual(parseAppUnit('snap.tools.cli.service'),
-        {kind: 'snap', appId: 'tools_cli', snapName: 'tools', snapApp: 'cli'});
+        {kind: 'snap', appId: 'tools_cli'});
 });
 
 test('non-application units are ignored', () => {
@@ -83,18 +83,15 @@ test('parseCgroup returns null for sessions, services and garbage', () => {
     assert.equal(parseCgroup(undefined), null);
 });
 
-test('parseStat handles plain and tricky command names', () => {
-    assert.deepEqual(parseStat('1234 (bash) S 1200 1234 1234 0 -1'),
-        {pid: 1234, comm: 'bash', state: 'S', ppid: 1200});
-    assert.deepEqual(parseStat('1009 (we ird) (x)) S 1001 1 1 0'),
-        {pid: 1009, comm: 'we ird) (x)', state: 'S', ppid: 1001});
-    assert.deepEqual(parseStat('7 (Web Content) R 1 7 7\n'),
-        {pid: 7, comm: 'Web Content', state: 'R', ppid: 1});
+test('parseParentPid handles plain and tricky command names', () => {
+    assert.equal(parseParentPid('1234 (bash) S 1200 1234 1234 0 -1'), 1200);
+    assert.equal(parseParentPid('1009 (we ird) (x)) S 1001 1 1 0'), 1001);
+    assert.equal(parseParentPid('7 (Web Content) R 1 7 7\n'), 1);
 });
 
-test('parseStat rejects malformed input', () => {
+test('parseParentPid rejects malformed input', () => {
     for (const bad of ['', 'no parens', '(x) S 1', '12 (x)', '12 (x) S notanumber', null])
-        assert.equal(parseStat(bad), null, String(bad));
+        assert.equal(parseParentPid(bad), null, String(bad));
 });
 
 test('parseFlatpakInfo reads [Application] name', () => {

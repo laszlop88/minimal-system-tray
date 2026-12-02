@@ -8,19 +8,10 @@ import globals from 'globals';
 const gjsGlobals = {
     ...globals.es2024,
     console: 'readonly',
-    globalThis: 'readonly',
-    imports: 'readonly',
-    log: 'readonly',
-    logError: 'readonly',
     print: 'readonly',
     printerr: 'readonly',
     ARGV: 'readonly',
-    TextEncoder: 'readonly',
     TextDecoder: 'readonly',
-    setTimeout: 'readonly',
-    clearTimeout: 'readonly',
-    setInterval: 'readonly',
-    clearInterval: 'readonly',
 };
 
 export default [

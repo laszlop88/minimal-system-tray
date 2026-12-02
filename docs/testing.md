@@ -15,7 +15,7 @@ primary desktop session.
 
 `make check-package` builds the ZIP with `make pack` and runs
 `tools/check-package.sh`: the ZIP must hold exactly the tracked files of
-`RUNTIME_FILES` (no tests, docs, tooling, `.gitkeep` or untracked files in a
+`RUNTIME_FILES` (no tests, docs, tooling or untracked files in a
 shipped folder), and its `metadata.json` must equal the repository's, with
 `version-name` equal to `package.json` `version` (NFR-RELP-01, NFR-RELP-03).
 
@@ -97,7 +97,7 @@ exactly like an exiting application.
 const item = new MockStatusNotifierItem({id: 'mock-chat', iconName: 'mail-unread'}).start();
 await item.register();               // 'service' (KDE: bus name) or 'path' (Ayatana)
 item.setStatus('NeedsAttention');    // emits NewStatus; also setIconName, setIconPixmap,
-                                     // setAttentionIconName, setOverlayIconName, setTitle, setToolTip
+                                     // setAttentionIconName, setOverlayIconName, setTitle
 item.calls;                          // [{method: 'Activate', args: [x, y], sender}]
 item.stop();
 ```
@@ -273,7 +273,7 @@ Output (git-ignored, kept after the run):
 | `tests/integration/output/shell.log` | GNOME Shell output, including all extension log lines |
 | `tests/integration/output/mock-item.log` | output of the mock SNI app |
 | `tests/integration/output/gtk-app.log` | output of the GTK test app |
-| `tests/integration/output/tray-geometry.json`, `tray-scale-*.png` | tray geometry and screenshots of the panel's right part, for visual review |
+| `tests/integration/output/tray-geometry-scale-*.json`, `tray-scale-*.png` | tray geometry and screenshots of the panel's right part, for visual review |
 | `tests/integration/output/session.log` | private bus daemon and services it activated (portals etc.); noise, useful only when the shell fails to start |
 
 On failure the script lists the failed assertions and the extension's log

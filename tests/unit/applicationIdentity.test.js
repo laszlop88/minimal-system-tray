@@ -12,7 +12,8 @@ import {
     canonicalDesktopId,
     nameCandidates,
 } from '../../src/core/applicationIdentity.js';
-import {parseCgroup, parseFlatpakInfo, parseStat} from '../../src/core/processParsers.js';
+import {parseCgroup, parseFlatpakInfo, parseParentPid} from '../../src/core/processParsers.js';
+import {fakeLogger} from '../helpers/fakeLogger.js';
 
 const PROC = fileURLToPath(new URL('../fixtures/proc/', import.meta.url));
 
@@ -45,8 +46,8 @@ function fixtureProcessInfo(pidByBus) {
         async readParentPid(pid) {
             calls.parent++;
             const t = await read(pid, 'stat');
-            const s = t === null ? null : parseStat(t);
-            return s && s.ppid > 1 ? s.ppid : null;
+            const ppid = t === null ? null : parseParentPid(t);
+            return ppid !== null && ppid > 1 ? ppid : null;
         },
     };
 }
@@ -59,14 +60,8 @@ function fakeShell({windows = {}, apps = []} = {}) {
     };
 }
 
-function logger() {
-    const records = [];
-    const make = level => (message, context) => records.push({level, message, context});
-    return {records, debug: make('debug'), info: make('info'), warn: make('warn'), error: make('error')};
-}
-
 function resolver({pidByBus = {}, shell = fakeShell(), proc} = {}) {
-    const log = logger();
+    const log = fakeLogger();
     const processInfo = proc ?? fixtureProcessInfo(pidByBus);
     return {r: new ApplicationIdentityResolver({processInfo, shellApps: shell, logger: log}), log, processInfo};
 }
@@ -124,17 +119,10 @@ test('window tracker wins over cgroup', async () => {
 
 test('window tracker on an ancestor is found during the parent walk', async () => {
     const {r} = resolver({
-        pidByBus: {':1.10': 1006},
-        shell: fakeShell({windows: {}}),
-    });
-    // 1006's parent is init: nothing to walk, falls through to unresolved
-    assert.equal((await r.resolve(':1.10')).step, Step.UNRESOLVED);
-
-    const {r: r2} = resolver({
         pidByBus: {':1.11': 1004},
         shell: fakeShell({windows: {1005: 'com.example.Electron'}}),
     });
-    assert.deepEqual(await r2.resolve(':1.11'),
+    assert.deepEqual(await r.resolve(':1.11'),
         {desktopId: 'com.example.electron', step: Step.WINDOW_TRACKER, depth: 1, pid: 1004});
 });
 

@@ -44,10 +44,6 @@ test('wrong property types are corrected, reported and shown with defaults', () 
     IconName: ['as', ['not', 'a', 'string']],
     IconPixmap: ['a(iiai)', [[2, 2, [1, 2, 3, 4]]]],
     AttentionIconPixmap: ['a(iiay)', [[4096, 4096, new Uint8Array(4)]]],
-    WindowId: ['s', 'nope'],
-    ToolTip: ['s', 'tip'],
-    ItemIsMenu: ['s', 'yes'],
-    Menu: ['o', '/'],
 }, async p => {
     await waitUntil(() => p.manager.entries().length === 1, {what: 'entry'});
     const {state} = p.manager.entries()[0];
@@ -56,11 +52,9 @@ test('wrong property types are corrected, reported and shown with defaults', () 
     assert.equal(state.title, '');
     assert.deepEqual([state.icon.name, state.icon.pixmaps.length], ['', 0]);
     assert.equal(state.attentionIcon.pixmaps.length, 0);
-    assert.deepEqual([state.windowId, state.itemIsMenu, state.menu], [0, false, '/NO_DBUSMENU']);
     const problems = problemsOf(p);
     for (const expected of ['Status has wrong type', 'Title has wrong type', 'IconName has wrong type',
-        'IconPixmap: dropped 1', 'AttentionIconPixmap: dropped 1', 'WindowId has wrong type',
-        'ToolTip is malformed', 'ItemIsMenu has wrong type', 'item has no icon'])
+        'IconPixmap: dropped 1', 'AttentionIconPixmap: dropped 1', 'item has no icon'])
         assert.ok(problems.includes(expected), `missing "${expected}" in: ${problems}`);
     assert.deepEqual(p.problems(), []);
 }));

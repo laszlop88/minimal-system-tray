@@ -22,7 +22,7 @@ analysis is wanted from the start. Node is available for development only.
   `check`, `test-integration`, `nested`, `install`, `uninstall`, `pack`,
   `clean`.
 - **`RUNTIME_FILES`** in the Makefile is the one list of shipped files.
-  `make stage` copies exactly that list (dropping `.gitkeep` placeholders) to
+  `make stage` copies exactly that list to
   `build/<uuid>/`; `install` copies the stage into the extensions directory;
   `pack` runs `gnome-extensions pack` on the stage. The README's manual install
   section copies the same files.

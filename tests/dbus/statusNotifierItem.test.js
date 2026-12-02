@@ -9,7 +9,6 @@ import {test, assert} from './lib/harness.js';
 import {captureLogger, sessionBus, waitUntil} from './lib/dbus.js';
 import {MockStatusNotifierItem, solidPixmap} from '../mocks/statusNotifierItem.js';
 import {StatusNotifierItemProxy} from '../../src/dbus/statusNotifierItem.js';
-import {Outcome, performClick} from '../../src/core/clickActivation.js';
 
 function sleep(ms) {
     return new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -44,14 +43,12 @@ const lastKeys = changes => changes[changes.length - 1].keys;
 test('initial read returns the normalized state', () => withProxy({
     id: 'chat', title: 'Chat', status: 'Passive', iconName: 'chat-icon',
     iconPixmap: [solidPixmap(32), solidPixmap(16)],
-    toolTip: ['chat-icon', [], 'Chat', ''],
 }, async ({proxy, log, changes}) => {
     const s = proxy.state;
     assert.equal(s.id, 'chat');
     assert.equal(s.status, 'Passive');
     assert.equal(s.icon.name, 'chat-icon');
     assert.deepEqual(s.icon.pixmaps.map(p => p.width), [16, 32]);
-    assert.equal(s.toolTip.title, 'Chat');
     assert.equal(changes.length, 0, 'no change callback for the initial read');
     const info = log.records.find(r => r.message === 'item properties read');
     assert.equal(info.context.sniId, 'chat');
@@ -66,7 +63,6 @@ test('each change signal updates the matching state key', () => withProxy({}, as
         [() => item.setAttentionIconName('mail-urgent'), 'attentionIcon', s => s.attentionIcon.name === 'mail-urgent'],
         [() => item.setOverlayIconName('emblem-new'), 'overlayIcon', s => s.overlayIcon.name === 'emblem-new'],
         [() => item.setTitle('Renamed'), 'title', s => s.title === 'Renamed'],
-        [() => item.setToolTip(['', [], 'Tip', 'desc']), 'toolTip', s => s.toolTip.title === 'Tip'],
     ];
     for (const [change, key, check] of steps) {
         const before = changes.length;
@@ -92,17 +88,6 @@ test('an unchanged re-read does not trigger a callback', () => withProxy({iconNa
     item.setIconName('same'); // signal without an actual change
     await sleep(150);
     assert.equal(changes.length, 0);
-}));
-
-test('malformed properties are normalized and reported', () => withProxy({
-    status: 'Bogus', iconPixmap: [[16, 16, new Uint8Array(10)], solidPixmap(16)],
-}, async ({proxy, log}) => {
-    assert.equal(proxy.state.status, 'Active');
-    assert.equal(proxy.state.icon.pixmaps.length, 1);
-    const warnings = log.records.filter(r => r.message === 'item property problem')
-        .map(r => r.context.problem).join(' | ');
-    assert.ok(/Status has unknown value/.test(warnings), warnings);
-    assert.ok(/IconPixmap: dropped 1/.test(warnings), warnings);
 }));
 
 test('falls back to per-property reads when GetAll fails', () => withProxy({}, async ({item, proxy}) => {
@@ -168,10 +153,10 @@ test('item exiting during a refresh is handled quietly', () => withProxy({}, asy
 
 // --- activation (T-017) -------------------------------------------------------------
 
-test('Activate and SecondaryActivate arrive with their coordinates', () => withProxy({}, async ({item, proxy}) => {
+test('Activate arrives with rounded coordinates', () => withProxy({}, async ({item, proxy}) => {
     assert.deepEqual(await proxy.activate(120, 14), {ok: true});
-    assert.deepEqual(await proxy.secondaryActivate(-5, 3.6), {ok: true});
-    assert.deepEqual(item.calls.map(c => [c.method, c.args]), [['Activate', [120, 14]], ['SecondaryActivate', [-5, 4]]]);
+    assert.deepEqual(await proxy.activate(-5, 3.6), {ok: true});
+    assert.deepEqual(item.calls.map(c => [c.method, c.args]), [['Activate', [120, 14]], ['Activate', [-5, 4]]]);
 }));
 
 test('a failing Activate yields UnknownMethod as a result, not an exception', () => withProxy({failActivate: true},
@@ -183,22 +168,6 @@ test('a failing Activate yields UnknownMethod as a result, not an exception', ()
         assert.deepEqual(item.calls.map(c => c.method), ['Activate'], 'the call reached the item');
     }));
 
-test('a failed Activate falls back to raising when the app has windows', () => withProxy({failActivate: true},
-    async ({proxy}) => {
-        const log = captureLogger();
-        const raised = [];
-        const outcome = await performClick({
-            app: {hasWindows: true, focused: true},
-            raise: () => raised.push(true),
-            activate: () => proxy.activate(0, 0),
-            logger: log,
-            context: {itemId: proxy.itemId},
-        });
-        assert.equal(outcome, Outcome.FALLBACK_RAISED);
-        assert.equal(raised.length, 1);
-        const warn = log.records.find(r => r.level === 'warn');
-        assert.equal(warn.context.dbusError, 'org.freedesktop.DBus.Error.UnknownMethod');
-    }));
 
 test('Activate on a vanished item or a destroyed proxy is a failed result', () => withProxy({}, async ({item, proxy}) => {
     item.stop();

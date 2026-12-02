@@ -84,11 +84,6 @@ export class ItemRegistry {
         this._items = new Map(); // id -> item
     }
 
-    /** @returns {number} number of registered items */
-    get size() {
-        return this._items.size;
-    }
-
     /** @returns {string[]} registered item ids, in registration order */
     ids() {
         return [...this._items.keys()];
@@ -97,14 +92,6 @@ export class ItemRegistry {
     /** @returns {object[]} registered items, in registration order */
     items() {
         return [...this._items.values()];
-    }
-
-    has(id) {
-        return this._items.has(id);
-    }
-
-    get(id) {
-        return this._items.get(id);
     }
 
     /**
@@ -116,15 +103,6 @@ export class ItemRegistry {
             return false;
         this._items.set(item.id, {...item});
         return true;
-    }
-
-    /** @returns {boolean} whether any item uses this bus name */
-    hasBusName(busName) {
-        for (const item of this._items.values()) {
-            if (item.busName === busName)
-                return true;
-        }
-        return false;
     }
 
     /**

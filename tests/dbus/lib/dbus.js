@@ -157,6 +157,5 @@ export function captureLogger() {
         info: make('info'),
         warn: make('warn'),
         error: make('error'),
-        isDebugEnabled: () => true,
     };
 }
