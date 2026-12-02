@@ -52,6 +52,9 @@ X11/XEmbed, application-specific integrations.
   extension already provides the tray service, Minimal System Tray stays empty
   (and logs a warning) until that one is disabled.
 
+Tested applications and known limitations (no XEmbed, no menus, Snap tested
+with fixtures only) are listed in [docs/compatibility.md](docs/compatibility.md).
+
 ## Installation (manual)
 
 The extension UUID is `minimal-system-tray@laszlop88.github.io`; the install

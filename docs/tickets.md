@@ -444,10 +444,12 @@ checklist (agreed on 2026-12-02).
 
 ### T-033: Compatibility notes
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-ENV-05, NFR-ENV-06, NFR-TEST-07
 - **Acceptance criteria:**
   - `docs/compatibility.md` with the results table and known limitations (Wayland only, no XEmbed, no menus, Snap tested with fixtures only), linked from the README.
+- **ADRs:** none (summarizes ADRs 0002, 0010, 0011, 0013, 0014)
+- **Commit:** `docs: compatibility notes (T-033)`
 
 ## Phase 7: Release
 Packaging verification, documentation, first GitHub release.

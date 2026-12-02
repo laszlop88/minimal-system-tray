@@ -171,6 +171,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a real-session check of Signal (icon, raise, focused click, no-window
   click, restart, screen lock all pass). Obsidian offers no tray icon. The
   notification dot was not checked in a real session.
+- Compatibility notes (T-033): `docs/compatibility.md` lists the tested
+  environment, application kinds and results, and the known limitations
+  (Wayland only, no XEmbed, no menus, one tray at a time, Snap tested with
+  fixtures only, non-public Shell API); linked from the README.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 
