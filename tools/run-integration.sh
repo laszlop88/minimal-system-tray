@@ -180,6 +180,16 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
             --method "org.example.MstTestHelper.$1" "${@:2}"
     }
     app_state() { helper State "$GTK_APP_ID.desktop"; }
+    icon_count() { helper TrayGeometry | { grep -o '"styleClasses"' || true; } | wc -l; }
+    wait_icons() { # wait_icons <n> <what>
+        local n=
+        for _ in $(seq $((STATE_TIMEOUT * 10))); do
+            n=$(icon_count)
+            [[ "$n" -eq "$1" ]] && return 0
+            sleep 0.1
+        done
+        fail "$2: $n icons, expected $1"
+    }
     wait_app_state() { # wait_app_state <fixed-string> <what>
         local st=
         for _ in $(seq $((STATE_TIMEOUT * 10))); do
@@ -345,11 +355,43 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     wait_log "route=FdoNotificationDaemonSource dot=set" "notification: fdo notification sets the dot"
     echo "notification: no dot while focused; fdo notification set the dot"
 
+    # Crash and restart (T-029; NFR-REL-01, FR-DISC-07, FR-ID-05): the GTK
+    # app is killed with SIGKILL while its dot is set. Its icon and dot go;
+    # the restarted app gets exactly one icon, is resolved again (new PID,
+    # same desktop ID) and shows no dot until a new notification arrives.
+    exec 4>&-
+    kill -KILL "$app_pid"
+    wait "$app_pid" 2>/dev/null || true
+    wait_count "[TrayIcon] INFO tray icon removed" 4 "crash: icon removed"
+    wait_log "[NotificationManager] INFO notification dot forgotten ($app_dot reason=\"no tray item\")" \
+        "crash: dot forgotten with the icon"
+    wait_icons 0 "crash: no icon left"
+    crash_line=$(wc -l <"$log")
+    mkfifo "$MST_WORK/app-restart.fifo"
+    WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo \
+        gjs -m "$MST_REPO/tests/mocks/gtk-app.js" --stdin <"$MST_WORK/app-restart.fifo" >>"$MST_APP_LOG" 2>&1 &
+    app_pid=$!
+    exec 4>"$MST_WORK/app-restart.fifo"
+    wait_count "[TrayIcon] INFO tray icon shown" 5 "restart: icon shown"
+    wait_app_state '"windows":1' "restart: GTK app window"
+    sleep 0.3
+    wait_icons 1 "restart: exactly one icon"
+    pids=$(grep -F "[AppIdentity] INFO application identity resolved" "$log" |
+        grep -F "desktopId=${GTK_APP_ID,,} " | grep -o ' pid=[0-9]*' | tail -n2 | sort -u | wc -l)
+    [[ "$pids" -eq 2 ]] || fail "restart: the restarted app was not resolved again with a new PID"
+    if tail -n +"$((crash_line + 1))" "$log" | grep -qE "dotReasons=[a-z,]*notification|notification dot set"; then
+        fail "restart: stale notification dot after the restart"
+    fi
+    unfocus_app
+    echo "notify gtk" >&4
+    wait_count "route=GtkNotificationDaemonAppSource dot=set" 2 "restart: notification sets the dot again"
+    echo "crash: icon and dot gone after SIGKILL; restart: one icon, new PID, no stale dot, new dot works"
+
     gnome-extensions disable "$HELPER_UUID"
     gnome-extensions disable "$UUID"
     wait_state '^(INACTIVE|DISABLED)$' "discovery disable"
-    wait_count "[TrayIcon] INFO tray icon removed" 4 "notification: GTK app icon removed on disable"
-    wait_log "[NotificationManager] INFO notification dot forgotten ($app_dot reason=\"no tray item\")" \
+    wait_count "[TrayIcon] INFO tray icon removed" 5 "notification: GTK app icon removed on disable"
+    wait_count "[NotificationManager] INFO notification dot forgotten ($app_dot reason=\"no tray item\")" 2 \
         "notification: dot forgotten on disable"
     echo "notification: dot forgotten with the icon on disable"
 
@@ -371,16 +413,6 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
         local out
         out=$(helper LeakProbe 2>&1) || { echo "LeakProbe failed: $out"; return 1; }
         sed "s/^('//; s/',)\$//" <<<"$out"
-    }
-    icon_count() { helper TrayGeometry | { grep -o '"styleClasses"' || true; } | wc -l; }
-    wait_icons() { # wait_icons <n> <what>
-        local n=
-        for _ in $(seq $((STATE_TIMEOUT * 10))); do
-            n=$(icon_count)
-            [[ "$n" -eq "$1" ]] && return 0
-            sleep 0.1
-        done
-        fail "$2: $n icons, expected $1"
     }
     item_pids=()
     start_items() { # start_items <n> <fifo>: n mock items that exit when the fifo's writer closes
@@ -530,18 +562,19 @@ removed_count=$(grep -cF "$PREFIX [PanelPlacement] INFO tray container removed" 
 [[ "$removed_count" -eq "$expected" ]] ||
     problems+=("expected $expected 'tray container removed' lines, found $removed_count")
 
-# Icons (T-015, T-019, T-025): the mock item's icon is shown once per enable
-# it is present in (twice), the GTK app's once, each alone at index 0, and the
-# second item's once at index 1 next to the GTK app; each is removed again
-# (disable, mock exit, second item exit, disable); no icon is left for the
-# final destroy of any disable.
+# Icons (T-015, T-019, T-025, T-029): the mock item's icon is shown once per
+# enable it is present in (twice), the GTK app's twice (start and restart
+# after the crash), each alone at index 0, and the second item's once at
+# index 1 next to the GTK app; each is removed again (disable, mock exit,
+# second item exit, crash, disable); no icon is left for the final destroy of
+# any disable.
 shown=$(grep -F "$PREFIX [TrayIcon] INFO tray icon shown" "$MAIN_LOG" || true)
-[[ "$(grep -c . <<<"$shown" || true)" -eq 4 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 3 &&
+[[ "$(grep -c . <<<"$shown" || true)" -eq 5 && "$(grep -cF "index=0 icons=1" <<<"$shown")" -eq 4 &&
    "$(grep -cF "index=1 icons=2" <<<"$shown")" -eq 1 ]] ||
-    problems+=("expected four 'tray icon shown' lines (three alone, one second), found: ${shown:-none}")
+    problems+=("expected five 'tray icon shown' lines (four alone, one second), found: ${shown:-none}")
 removed_icons=$(grep -F "$PREFIX [TrayIcon] INFO tray icon removed" "$MAIN_LOG" || true)
-[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 4 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 3 ]] ||
-    problems+=("expected four 'tray icon removed' lines, three leaving 0 icons, found: ${removed_icons:-none}")
+[[ "$(grep -c . <<<"$removed_icons" || true)" -eq 5 && "$(grep -cF "icons=0" <<<"$removed_icons")" -eq 4 ]] ||
+    problems+=("expected five 'tray icon removed' lines, four leaving 0 icons, found: ${removed_icons:-none}")
 # Activation (T-019, T-023): four clicks, in order raised, activated, activated,
 # raised (the last one clears the notification dot).
 outcomes=$(grep -F "$PREFIX [AppActivation] INFO tray icon clicked" "$MAIN_LOG" | grep -o 'outcome=[a-z-]*' | tr '\n' ' ' || true)
@@ -586,8 +619,8 @@ fi
 echo "Integration test passed in ${elapsed}s: $CYCLES enable/disable cycles, tray placed before"
 echo "Quick Settings and removed each time, mock item discovered, resolved, shown as an icon"
 echo "and removed, attention dot / icon shown and cleared, GTK app raised from another"
-echo "workspace and activated by clicks, notification dot set and cleared, all icons"
-echo "destroyed on every disable, no errors."
+echo "workspace and activated by clicks, notification dot set and cleared, GTK app crashed"
+echo "and restarted without stale icon or dot, all icons destroyed on every disable, no errors."
 echo "  $(head -n1 <<<"$placed" | sed 's/^.*INFO //')"
 echo "  ${added#*INFO }"
 echo "Shell log: $LOG"

@@ -117,6 +117,53 @@ test('an item removed while initializing is never published', async () => {
     assert.ok(proxies[0].destroyed);
 });
 
+test('an item whose owner exits while its identity is resolved leaves nothing behind', async () => {
+    const pending = deferred();
+    const {manager, proxies, events, forgotten, records} = setup({identityFor: () => pending.promise});
+    const adding = manager.itemAdded(item(1));
+    await new Promise(r => setImmediate(r)); // init done, identity pending
+    assert.equal(manager.size, 1, 'tracked while being set up');
+    manager.itemRemoved(item(1));
+    assert.equal(manager.size, 0);
+    pending.resolve({desktopId: 'org.example.chat', step: 'window-tracker'});
+    await adding;
+    assert.deepEqual(events, []);
+    assert.deepEqual(manager.entries(), []);
+    assert.ok(proxies[0].destroyed);
+    assert.deepEqual(forgotten, [':1.1']);
+    assert.ok(!records.some(r => r.level === 'warn' || r.level === 'error'));
+});
+
+test('an init failure after removal is logged at debug only', async () => {
+    const init = deferred();
+    const {manager, records} = setup({inits: {':1.1': init}});
+    const adding = manager.itemAdded(item(1));
+    manager.itemRemoved(item(1));
+    init.reject(new Error('The connection is closed'));
+    await adding;
+    assert.equal(manager.size, 0);
+    assert.ok(!records.some(r => r.level === 'warn' || r.level === 'error'));
+    assert.ok(records.some(r => r.level === 'debug' && /abandoned/.test(r.message())));
+});
+
+test('a restart under the same bus name during setup is published once, with the new identity', async () => {
+    const first = deferred();
+    let calls = 0;
+    const {manager, events} = setup({
+        identityFor: () => ++calls === 1 ? first.promise : {desktopId: 'org.example.chat', step: 'cgroup-app'},
+    });
+    const name = 'org.example.Chat';
+    const old = manager.itemAdded(item(1, name));
+    await new Promise(r => setImmediate(r));
+    manager.itemRemoved(item(1, name)); // crashed
+    await manager.itemAdded(item(1, name)); // restarted, same well-known name
+    first.resolve({desktopId: 'stale', step: 'sni-id'});
+    await old;
+    assert.deepEqual(events.map(e => e[0]), ['added']);
+    assert.equal(manager.entries().length, 1);
+    assert.equal(manager.entries()[0].identityStep, 'cgroup-app');
+});
+
 test('removal publishes the event, destroys the proxy and forgets the identity', async () => {
     const {manager, proxies, events, forgotten} = setup();
     await manager.itemAdded(item(1));

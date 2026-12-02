@@ -144,11 +144,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returns exactly to the baseline (3 cycles by default, `LOAD_CYCLES=50` for
   the full run), and that 20 items leaving at once leave no icon behind.
   Phase 5 complete.
+- Crash and restart tests (T-029): D-Bus tests run the mock item as a child
+  process and kill it with SIGKILL (after registration, while its identity is
+  resolved, while it is frozen mid property read, and in quick restarts); the
+  integration test crashes and restarts the GTK test app while its dot is
+  set and checks one fresh icon, a new PID with the same desktop ID and no
+  stale dot.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 
 ### Fixed
 
+- Item vanishing during setup (T-029): reading the properties of an item
+  that goes away is cancelled quietly (DEBUG instead of a WARN), and a proxy
+  initialized after it was destroyed no longer subscribes to signals.
 - Overlay and dot placement (T-027): overlay icons and the dot were drawn
   centred on the icon instead of in their corners (Clutter applies a child's
   alignment in a BinLayout only when it expands), and an icon re-rendered at

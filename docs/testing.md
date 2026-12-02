@@ -55,6 +55,12 @@ test, with the error and stack for failures; exit code 1 on any failure.
 Shared D-Bus helpers live in `tests/dbus/lib/dbus.js`: `sessionBus()`,
 `call()`, `getAllProperties()`, `nextSignal()`, `nameHasOwner()`,
 `waitForNameVanished()`, `waitUntil()` and `captureLogger()`.
+`tests/dbus/lib/mockProcess.js` starts the standalone mock item
+(`tests/mocks/sni-item.js`) as a child process, `spawnMockItem(args)`, with
+its `pid` and bus names and `kill()` (SIGKILL, a crash), `freeze()` /
+`thaw()` (SIGSTOP / SIGCONT: owns its names but answers nothing) and
+`quit()`; `tests/dbus/crashRestart.test.js` (T-029) uses it for crashes,
+restarts and identity races.
 
 Always `await nextSignal(...)` **before** triggering the signal: subscribing
 installs a match rule asynchronously, and the helper does a bus round trip so
@@ -184,8 +190,12 @@ again (`outcome=activated`, the app hides its window), click once more
 focused, send a GTK notification (expect `notification arrived … route=GtkNotificationDaemonAppSource dot=set`
 and the dot drawn), click the icon (`outcome=raised`, `notification dot
 cleared … reason=focused`), send an fdo notification while focused
-(`dot=focused`), unfocus and send another (`dot=set`), then disable with the
-dot still set (`notification dot forgotten … reason="no tray item"`) and stop
+(`dot=focused`), unfocus and send another (`dot=set`). The **crash** pass
+(T-029) kills the app with SIGKILL while the dot is set (icon removed, `dot
+forgotten … reason="no tray item"`), restarts it and expects exactly one
+icon, a second `application identity resolved` line with a new PID and the
+same desktop ID, no dot until a new notification, and `dot=set` again after
+one. Then disable with the dot still set (`notification dot forgotten … reason="no tray item"`) and stop
 the app. A fake `org.example.MockTray.desktop` in the temporary data dir lets
 the identity resolver match the item through the real `Shell.AppSystem`.
 Last comes the **load** pass (T-028): with the test helper's `LeakProbe`
@@ -212,8 +222,8 @@ itself as it goes):
 - the tray container was placed directly before Quick Settings on every enable
   (`index + 1 == quickSettingsIndex`) and removed on every disable,
 - the mock item was added and its application identity resolved,
-- icons were shown four times (mock twice and GTK app once, alone at index 0;
-  the second item once at index 1) and removed four times; every disable reports `tray icons destroyed (count=0)`,
+- icons were shown five times (mock twice and GTK app twice, alone at index 0;
+  the second item once at index 1) and removed five times; every disable reports `tray icons destroyed (count=0)`,
 - the four clicks had the outcomes `raised`, `activated`, `activated`,
   `raised`, all
   attributed to `org.example.mocktrayapp`,

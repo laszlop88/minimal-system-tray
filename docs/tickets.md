@@ -399,12 +399,15 @@ checklist (agreed on 2026-12-02).
 
 ### T-029: Crashes, restarts and identity races
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-REL-01, NFR-REL-04, NFR-REL-05, FR-DISC-06, FR-DISC-07, FR-ID-05
 - **Acceptance criteria:**
   - D-Bus tests: an item owner killed with SIGKILL, or exiting while its identity is being resolved, leaves no indicator, cache entry or pending work, and no unlogged error.
   - A restarted application is re-resolved (new PID, same desktop ID) and its dot state is correct.
   - Integration test: crash and restart the GTK test app while a dot is set; exactly one icon afterwards and no stale dot.
+- **ADRs:** none
+- **Commit:** `fix(dbus): crashes, restarts and identity races (T-029)`
+- **Note:** the mock item now also runs as a child process (`tests/dbus/lib/mockProcess.js`) so it can be killed (SIGKILL) or frozen (SIGSTOP). One real flaw found and fixed: an item vanishing while its properties were read logged a WARN for the cancelled read, and a proxy initialized after `destroy()` subscribed to 8 signals that were never released. Identity resolution, dot forgetting and re-registration were already correct; the tests pin them. Integration run 12–13 s, stable over 3 runs.
 
 ### T-030: Disconnects and malformed SNI data
 

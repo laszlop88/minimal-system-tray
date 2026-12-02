@@ -68,6 +68,8 @@ export class StatusNotifierItemProxy {
      * @throws if the item's properties cannot be read at all
      */
     async init() {
+        if (this._destroyed)
+            throw new Error('item proxy destroyed before init');
         for (const signal of Object.keys(SIGNAL_PROPERTIES)) {
             this._subscriptions.push(this._connection.signal_subscribe(
                 this._busName, SNI_INTERFACE, signal, this._objectPath, null,
@@ -78,6 +80,11 @@ export class StatusNotifierItemProxy {
         try {
             this._raw = await this._getAll();
         } catch (error) {
+            // Destroyed meanwhile (the item went away, NFR-REL-01): expected.
+            if (this._destroyed || error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                this._log.debug(() => `reading properties of ${this.itemId} cancelled`);
+                throw error;
+            }
             this._log.warn('could not read item properties', {
                 operation: 'GetAll', itemId: this.itemId, busName: this._busName,
                 objectPath: this._objectPath, error,

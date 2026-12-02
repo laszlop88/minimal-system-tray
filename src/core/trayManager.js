@@ -37,6 +37,11 @@ export class TrayManager {
         this._destroyed = false;
     }
 
+    /** @returns {number} tracked items, including those still being set up */
+    get size() {
+        return this._records.size;
+    }
+
     /** @returns {object[]} published entries, in registration order */
     entries() {
         return [...this._records.values()].filter(r => r.entry).map(r => ({...r.entry}));
@@ -132,6 +137,8 @@ export class TrayManager {
                     operation: 'itemAdded', itemId: item.id, busName: item.busName, error,
                 });
                 this._dropRecord(record);
+            } else {
+                this._log.debug(() => `setup of ${item.id} abandoned (removed meanwhile): ${error.message}`);
             }
             return;
         }

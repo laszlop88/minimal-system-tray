@@ -127,6 +127,28 @@ test('init fails for an item that is not on the bus', async () => {
     }
 });
 
+test('destroy during init cancels quietly; init after destroy subscribes nothing', async () => {
+    const item = new MockStatusNotifierItem({id: 'gone'}).start();
+    const log = captureLogger();
+    const make = () => new StatusNotifierItemProxy({
+        connection: sessionBus(), busName: item.busName, objectPath: item.objectPath, logger: log,
+    });
+    try {
+        const proxy = make();
+        const pending = proxy.init();
+        proxy.destroy(); // the item went away while GetAll was in flight
+        await assert.rejects(() => pending);
+
+        const late = make();
+        late.destroy();
+        await assert.rejects(() => late.init());
+        assert.equal(late._subscriptions.length, 0);
+        assert.deepEqual(log.records.filter(r => r.level !== 'debug').map(r => r.message), []);
+    } finally {
+        item.stop();
+    }
+});
+
 test('no callbacks after destroy', () => withProxy({}, async ({item, proxy, changes}) => {
     proxy.destroy();
     item.setStatus('NeedsAttention');
