@@ -388,7 +388,54 @@ the visual checks.
 **Phase 5 complete.**
 
 ## Phase 6: Compatibility
-Real applications (host, Flatpak, Snap), restarts, disconnects, compatibility notes.
+
+Exit criteria: host and Flatpak applications are tested in a nested shell
+and their results recorded (NFR-TEST-07); crashes, restarts, disconnects and
+malformed data are covered by automated tests; compatibility notes are
+published. Snap is covered by `/proc` fixtures only (no snapd on the
+development machine; decided with the user on 2026-12-02). Real applications
+may be tested in the devkit nested shell (`make nested`) with a manual
+checklist (agreed on 2026-12-02).
+
+### T-029: Crashes, restarts and identity races
+
+- **Status:** todo
+- **Covers:** NFR-REL-01, NFR-REL-04, NFR-REL-05, FR-DISC-06, FR-DISC-07, FR-ID-05
+- **Acceptance criteria:**
+  - D-Bus tests: an item owner killed with SIGKILL, or exiting while its identity is being resolved, leaves no indicator, cache entry or pending work, and no unlogged error.
+  - A restarted application is re-resolved (new PID, same desktop ID) and its dot state is correct.
+  - Integration test: crash and restart the GTK test app while a dot is set; exactly one icon afterwards and no stale dot.
+
+### T-030: Disconnects and malformed SNI data
+
+- **Status:** todo
+- **Covers:** NFR-REL-02, NFR-REL-03, FR-LIFE-03
+- **Acceptance criteria:**
+  - Mock items that reply slowly or never, drop off the bus during a property fetch, or send invalid pixmaps, missing properties or wrong types each get a fallback icon or are ignored with a WARN; the shell never throws.
+  - Items re-register after a disable/enable cycle as after a screen lock (the watcher vanishes and reappears), with the mock and the GTK test app.
+
+### T-031: Testing real applications (spike and ADR)
+
+- **Status:** todo
+- **Covers:** NFR-TEST-07, NFR-ENV-06, FR-NOTIF-01
+- **Acceptance criteria:**
+  - ADR on how real host and Flatpak applications are run against the extension without the live session (headless shell with a private bus plus portal and Flatpak helpers, or the devkit nested shell with a manual checklist).
+  - A results template per application: desktop ID, resolution step, raise from another workspace, notification route and ID, dot behaviour.
+
+### T-032: Flatpak and host applications
+
+- **Status:** todo
+- **Covers:** FR-ID-07, NFR-TEST-07, FR-NOTIF-01, FR-NDOT-01 … FR-NDOT-03
+- **Acceptance criteria:**
+  - At least Signal and Obsidian (Flatpak, Electron) and one host application are tested and recorded, including the portal notification question left open by T-020.
+  - Bugs found are fixed generically (no application-specific logic), each with a regression test (`/proc` fixture or mock).
+
+### T-033: Compatibility notes
+
+- **Status:** todo
+- **Covers:** NFR-ENV-05, NFR-ENV-06, NFR-TEST-07
+- **Acceptance criteria:**
+  - `docs/compatibility.md` with the results table and known limitations (Wayland only, no XEmbed, no menus, Snap tested with fixtures only), linked from the README.
 
 ## Phase 7: Release
 Packaging verification, documentation, first GitHub release.
