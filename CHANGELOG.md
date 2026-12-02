@@ -179,6 +179,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the ZIP and fails if it holds anything other than the tracked runtime
   files or its version differs from `package.json`. `make test-integration`
   now installs that ZIP with `gnome-extensions install`, as users would.
+- User documentation (T-036): the README describes the shipped features with
+  a screenshot, installation from the release ZIP, and troubleshooting
+  (reading the log, another tray already running, no icon, focus).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

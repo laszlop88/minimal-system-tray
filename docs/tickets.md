@@ -471,11 +471,14 @@ moved to after the release (decided with the user on 2026-12-02).
 
 ### T-036: User documentation
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-ENV-05, NFR-RELP-04
 - **Acceptance criteria:**
   - README describes the shipped behaviour instead of planned functionality, with a screenshot of the tray (from the headless shell, test items only).
   - Installation from the release ZIP (`gnome-extensions install`) and troubleshooting: reading the log, another tray already running, an application that shows no icon.
+- **ADRs:** none
+- **Commit:** `docs(readme): user documentation (T-036)`
+- **Note:** the screenshot (`docs/images/tray.png`, not shipped) is the integration test's scale-2 capture: a themed icon, and a pixmap icon with an overlay and the dot. The log level is not user-configurable, so troubleshooting relies on INFO and WARN lines.
 
 ### T-037: Release 0.1.0
 
