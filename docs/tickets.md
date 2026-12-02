@@ -452,13 +452,50 @@ checklist (agreed on 2026-12-02).
 - **Commit:** `docs: compatibility notes (T-033)`
 
 ## Phase 7: Release
-Packaging verification, documentation, first GitHub release.
+
+Exit criteria: the release ZIP contains only runtime files and passes the
+integration test; the README describes what ships; version 0.1.0 is tagged
+and published as a GitHub release with the ZIP. Idle cost measurement (T-035)
+moved to after the release (decided with the user on 2026-12-02).
+
+### T-034: Package verification
+
+- **Status:** todo
+- **Covers:** NFR-RELP-03, NFR-DEP-*
+- **Acceptance criteria:**
+  - `make pack` produces a ZIP containing exactly `RUNTIME_FILES` (no tests, docs, tooling or development files), checked by a script run in `make check`.
+  - The headless integration test installs the extension from that ZIP and passes.
+
+### T-036: User documentation
+
+- **Status:** todo
+- **Covers:** NFR-ENV-05, NFR-RELP-04
+- **Acceptance criteria:**
+  - README describes the shipped behaviour instead of planned functionality, with a screenshot of the tray (from the headless shell, test items only).
+  - Installation from the release ZIP (`gnome-extensions install`) and troubleshooting: reading the log, another tray already running, an application that shows no icon.
+
+### T-037: Release 0.1.0
+
+- **Status:** todo
+- **Covers:** NFR-RELP-01, NFR-RELP-02, NFR-RELP-04
+- **Acceptance criteria:**
+  - `[Unreleased]` in `CHANGELOG.md` becomes `[0.1.0]` with the date; `metadata.json` `version-name` and `package.json` `version` are `0.1.0`.
+  - Tag `v0.1.0` pushed and a GitHub release created with the ZIP as an asset.
+  - Known gap stated in the release notes: the notification dot was not yet checked with a real message in a real session (T-032).
 
 ---
 
 ## After release
 
 Not picked before Phase 7 is complete.
+
+### T-035: Idle cost check
+
+- **Status:** todo (after release)
+- **Covers:** NFR-PERF-01 … NFR-PERF-03
+- **Acceptance criteria:**
+  - No timers or polling outside event handling (code audit).
+  - gnome-shell CPU measured in the headless shell with the tray idle and after many items come and go; `/proc` read only for new bus names. Numbers recorded.
 
 ### T-024: Notification and LauncherEntry counts
 
