@@ -165,11 +165,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headless shell and checks its portal notification route. The spike showed
   that portal notifications from a Flatpak are attributed to its
   application ID (`org.gtk.Notifications` route).
+- Isolated smoke results for the installed Flatpaks (T-032, in progress):
+  Signal, Obsidian, Podman Desktop, Transmission and DBeaver; each one's
+  portal notifications are attributed to its own application ID.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 
 ### Fixed
 
+- `tools/real-app-smoke.sh` (T-032): no longer exits with status 1 when the
+  application has already quit, and removes its temporary directory even
+  when session services write to it during shutdown.
 - Item vanishing during setup (T-029): reading the properties of an item
   that goes away is cancelled quietly (DEBUG instead of a WARN), and a proxy
   initialized after it was destroyed no longer subscribes to signals.

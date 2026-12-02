@@ -433,11 +433,12 @@ checklist (agreed on 2026-12-02).
 
 ### T-032: Flatpak and host applications
 
-- **Status:** todo
+- **Status:** in-progress
 - **Covers:** FR-ID-07, NFR-TEST-07, FR-NOTIF-01, FR-NDOT-01 … FR-NDOT-03
 - **Acceptance criteria:**
   - At least Signal and Obsidian (Flatpak, Electron) and one host application are tested and recorded, including the portal notification question left open by T-020.
   - Bugs found are fixed generically (no application-specific logic), each with a regression test (`/proc` fixture or mock).
+- **Progress:** isolated smoke results for the five installed Flatpaks are recorded in [real-apps.md](real-apps.md) (portal route attributed for all; no tray icon with fresh profiles). Waiting for the manual checklist in a real session (Signal, Obsidian) by the user.
 
 ### T-033: Compatibility notes
 

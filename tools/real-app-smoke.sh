@@ -29,7 +29,7 @@ if [[ "${MST_SMOKE_INNER:-}" == 1 ]]; then
     shell_pid=
     app_pid=
     finish() {
-        [[ -n "$app_pid" ]] && kill "$app_pid" 2>/dev/null
+        if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; fi
         flatpak kill "$APP_ID" 2>/dev/null || true
         if [[ -n "$shell_pid" ]]; then
             kill -TERM "$shell_pid" 2>/dev/null || true
@@ -110,6 +110,9 @@ WORK=$(mktemp -d -t minimal-system-tray-smoke.XXXXXX)
 cleanup() {
     # The document portal mounts a FUSE file system in the runtime dir.
     fusermount3 -u "$WORK/runtime/doc" 2>/dev/null || fusermount -u "$WORK/runtime/doc" 2>/dev/null || true
+    rm -rf "$WORK"
+    # Session services started on the private bus may still write for a moment.
+    sleep 2
     rm -rf "$WORK"
 }
 trap cleanup EXIT

@@ -98,6 +98,10 @@ Isolated smoke results (`tools/real-app-smoke.sh`, fresh profile):
 | Application | Date | Cgroup scope | Tray icon (fresh profile) | Portal notification |
 |---|---|---|---|---|
 | org.signal.Signal | 2026-12-02 | `app-flatpak-org.signal.Signal-<n>.scope` | no (first-run dialog) | `route=GtkNotificationDaemonAppSource appId=org.signal.signal` |
+| md.obsidian.Obsidian | 2026-12-02 | `app-flatpak-md.obsidian.Obsidian-<n>.scope` | no | `route=GtkNotificationDaemonAppSource appId=md.obsidian.obsidian` |
+| io.podman_desktop.PodmanDesktop | 2026-12-02 | none (exits at once: needs X11, the headless shell has no Xwayland) | no | `route=GtkNotificationDaemonAppSource appId=io.podman_desktop.podmandesktop` |
+| com.transmissionbt.Transmission | 2026-12-02 | `app-flatpak-com.transmissionbt.Transmission-<n>.scope` | no (no SNI item) | `route=GtkNotificationDaemonAppSource appId=com.transmissionbt.transmission` |
+| io.dbeaver.DBeaverCommunity | 2026-12-02 | `app-flatpak-io.dbeaver.DBeaverCommunity-<n>.scope` | no | `route=GtkNotificationDaemonAppSource appId=io.dbeaver.dbeavercommunity` |
 
 ## Notes
 
