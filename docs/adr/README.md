@@ -18,3 +18,4 @@ New ADRs start from [template.md](template.md) (or the `/new-adr` Claude skill).
 | [0011](0011-panel-placement-before-quick-settings.md) | Panel placement: insert before the Quick Settings actor | Accepted |
 | [0012](0012-icon-rendering-st-icon-and-image-content.md) | Icon rendering: St.Icon for names, St.ImageContent for pixmaps | Accepted |
 | [0013](0013-notification-arrivals-from-the-message-tray.md) | Observe notification arrivals through the GNOME Shell message tray | Accepted |
+| [0014](0014-real-application-testing.md) | Real applications: a user-run checklist in a real session, plus an isolated smoke script | Accepted |

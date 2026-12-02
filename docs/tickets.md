@@ -422,11 +422,14 @@ checklist (agreed on 2026-12-02).
 
 ### T-031: Testing real applications (spike and ADR)
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-TEST-07, NFR-ENV-06, FR-NOTIF-01
 - **Acceptance criteria:**
   - ADR on how real host and Flatpak applications are run against the extension without the live session (headless shell with a private bus plus portal and Flatpak helpers, or the devkit nested shell with a manual checklist).
   - A results template per application: desktop ID, resolution step, raise from another workspace, notification route and ID, dot behaviour.
+- **ADRs:** [0014](adr/0014-real-application-testing.md)
+- **Commit:** `docs(adr): real-application testing (T-031)`
+- **Note:** decided with the user on 2026-12-02: the recorded results come from a manual checklist ([real-apps.md](real-apps.md)) in a real session (the user installs and enables the extension); a host application is optional (none tray-capable installed; host identity is covered by the GTK test app and `/proc` fixtures). The spike in the headless shell found: Flatpaks run on the private bus and still get real `app-flatpak-*.scope` cgroups; fresh profiles do not reach a tray icon unattended (Signal waits on a first-run dialog, Podman Desktop needs X11); a portal notification from the Signal sandbox arrives as `route=GtkNotificationDaemonAppSource appId=org.signal.signal`, which closes the open portal question of T-020.
 
 ### T-032: Flatpak and host applications
 

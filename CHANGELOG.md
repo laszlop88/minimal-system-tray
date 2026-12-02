@@ -159,6 +159,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expose arbitrary property types. The integration test's lock pass cycles
   the extension with the GTK app and a path-registered item, and shows a
   malformed item with the fallback icon.
+- Real-application testing (T-031, ADR 0014): `docs/real-apps.md` holds the
+  manual checklist for a real session and the results table;
+  `tools/real-app-smoke.sh` runs one installed Flatpak in an isolated
+  headless shell and checks its portal notification route. The spike showed
+  that portal notifications from a Flatpak are attributed to its
+  application ID (`org.gtk.Notifications` route).
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

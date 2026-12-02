@@ -282,10 +282,17 @@ captures of real traffic, or real process command lines.
 
 ## Real-application testing (before release)
 
-Record for each application (Signal, Discord, Zoom, VLC, …): the resolved
-desktop ID and which resolution step succeeded; whether clicking raises it
-from another workspace; whether it publishes LauncherEntry counts; which
-notification route and ID it uses. Useful commands:
+Done by hand in a real GNOME Shell 51 session, following the checklist in
+[real-apps.md](real-apps.md) (ADR 0014), where the results are recorded:
+resolved desktop ID and step, raising from another workspace, clicks while
+focused and without a window, notification route and ID, dot, restart and
+screen lock. `tools/real-app-smoke.sh <stage-dir> <flatpak-app-id> [args]`
+is the optional isolated check: one installed Flatpak in a headless shell
+on a private bus with a temporary `HOME`, one portal notification with
+placeholder text sent from its sandbox (`flatpak run --command=gdbus`), and
+a report of the extension's log lines, the app's cgroup scope and a tray
+screenshot in `tests/integration/output/real-app-<app-id>/`. Useful
+commands for looking further (in the real session):
 
 ```bash
 dbus-monitor --session "interface='com.canonical.Unity.LauncherEntry'"
