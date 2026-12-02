@@ -482,7 +482,7 @@ moved to after the release (decided with the user on 2026-12-02).
 
 ### T-037: Release 0.1.0
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-RELP-01, NFR-RELP-02, NFR-RELP-04
 - **Acceptance criteria:**
   - `[Unreleased]` in `CHANGELOG.md` becomes `[0.1.0]` with the date; `metadata.json` `version-name` and `package.json` `version` are `0.1.0`.
@@ -490,6 +490,9 @@ moved to after the release (decided with the user on 2026-12-02).
   - Known gap stated in the release notes: the notification dot was not yet checked with a real message in a real session (T-032).
 
 ---
+- **ADRs:** none
+- **Commit:** `chore(release): 0.1.0 (T-037)`
+- **Note:** tag `v0.1.0` pushed with `main`. `gh` is not installed on the development machine, so the GitHub release with the ZIP asset is created by the user on the releases page (notes: the `[0.1.0]` section of `CHANGELOG.md`).
 
 ## After release
 

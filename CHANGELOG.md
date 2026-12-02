@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-02
+
+First release, for GNOME Shell 51 on Wayland.
+
+Known gap: the notification dot has been verified by the automated tests and
+its attribution with real Flatpak applications in an isolated shell, but not
+yet with a real message in a real session (T-032). See
+[docs/compatibility.md](docs/compatibility.md) for tested applications and
+known limitations.
+
 ### Added
+
+- Release 0.1.0 (T-037).
 
 - Project infrastructure (T-001): extension skeleton for GNOME Shell 51
   (Wayland), functional and non-functional requirements, ADRs 0001–0009,
@@ -202,3 +214,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   posted when a window is presented without an activation token (as after a
   tray `Activate()`), no longer set the dot; only notifications sent by
   applications through the notification daemons count (ADR 0013).
+
+[Unreleased]: https://github.com/laszlop88/minimal-system-tray/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/laszlop88/minimal-system-tray/releases/tag/v0.1.0
