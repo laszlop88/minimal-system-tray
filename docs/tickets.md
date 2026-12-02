@@ -433,12 +433,14 @@ checklist (agreed on 2026-12-02).
 
 ### T-032: Flatpak and host applications
 
-- **Status:** in-progress
+- **Status:** done
 - **Covers:** FR-ID-07, NFR-TEST-07, FR-NOTIF-01, FR-NDOT-01 … FR-NDOT-03
 - **Acceptance criteria:**
   - At least Signal and Obsidian (Flatpak, Electron) and one host application are tested and recorded, including the portal notification question left open by T-020.
   - Bugs found are fixed generically (no application-specific logic), each with a regression test (`/proc` fixture or mock).
-- **Progress:** isolated smoke results for the five installed Flatpaks are recorded in [real-apps.md](real-apps.md) (portal route attributed for all; no tray icon with fresh profiles). Signal checked in a real session on 2026-12-02: icon, raise, focused click (hides to tray), no-window click, restart and screen lock all pass; no bugs found; attention and notification dot not observed (no trigger during the run). Obsidian registered no SNI item (it offers no tray icon), recorded as such. Remaining: a notification-dot check with Signal in a real session.
+- **ADRs:** [0014](adr/0014-real-application-testing.md)
+- **Commit:** `docs(real-apps): Signal and Obsidian session results (T-032)`
+- **Note:** closed with the user's agreement on 2026-12-02 with two gaps. The notification dot was not checked in a real session (no notification could be triggered); the isolated smoke run covers the portal route and attribution, and the dot logic itself is covered by the automated tests. No tray-capable host application is installed; host identity is covered by the GTK test app and `/proc` fixtures (agreed in T-031). Results: Signal 8.36.0 passes icon, raise, focused click (hides to tray), no-window click, restart and screen lock; Obsidian 1.15.1 registers no SNI item. No bugs found. A side finding was two mock items leaked by an older T-030 development run and spinning on CPU, not the extension. They were stopped; the current script closes the fifo writers that kept them alive.
 
 ### T-033: Compatibility notes
 
