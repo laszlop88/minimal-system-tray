@@ -35,8 +35,11 @@ export class StatusNotifierItemProxy {
      * @param {string} options.objectPath item object path
      * @param {object} options.logger logger (category SNIItem)
      * @param {Function} [options.onChanged] called with (state, changedKeys)
+     * @param {number} [options.callTimeout] ms before a call to an item that
+     *   does not answer fails (default 5000)
      */
-    constructor({connection, busName, objectPath, logger, onChanged}) {
+    constructor({connection, busName, objectPath, logger, onChanged, callTimeout = CALL_TIMEOUT_MS}) {
+        this._callTimeout = callTimeout;
         this._connection = connection;
         this._busName = busName;
         this._objectPath = objectPath;
@@ -212,7 +215,7 @@ export class StatusNotifierItemProxy {
             return Promise.resolve({ok: false, error: new Error(`${method}: item proxy destroyed`)});
         return new Promise(resolve => {
             this._connection.call(this._busName, this._objectPath, SNI_INTERFACE, method,
-                new GLib.Variant('(ii)', coords), null, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS,
+                new GLib.Variant('(ii)', coords), null, Gio.DBusCallFlags.NONE, this._callTimeout,
                 null, (conn, res) => {
                     try {
                         conn.call_finish(res);
@@ -233,7 +236,7 @@ export class StatusNotifierItemProxy {
         return new Promise((resolve, reject) => {
             this._connection.call(this._busName, this._objectPath, PROPERTIES_INTERFACE,
                 method, params, new GLib.VariantType(replyType),
-                Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, this._cancellable, (conn, res) => {
+                Gio.DBusCallFlags.NONE, this._callTimeout, this._cancellable, (conn, res) => {
                     try {
                         resolve(conn.call_finish(res));
                     } catch (e) {

@@ -5,8 +5,13 @@
 //
 //   gjs -m tests/mocks/sni-item.js [--id ID] [--title T] [--icon NAME]
 //       [--status Active|Passive|NeedsAttention] [--register service|path|none]
-//       [--no-bus-name] [--fail-activate] [--pixmaps 16,32,64]
+//       [--no-bus-name] [--fail-activate] [--reregister] [--pixmaps 16,32,64]
+//   gjs -m tests/mocks/sni-item.js --malformed
 //
+// --reregister registers again whenever the watcher reappears (as SNI
+// libraries do after a screen lock or a GNOME Shell restart).
+// --malformed exports an item with wrong property types and no usable icon
+// (T-030), registered by path; it ignores the other options and commands.
 // --pixmaps publishes solid square IconPixmaps of those sizes; combine with
 // --icon '' to make the pixmap the only icon.
 //
@@ -23,7 +28,7 @@ import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
 import System from 'system';
 
-import {MockStatusNotifierItem, solidPixmap} from './statusNotifierItem.js';
+import {MockStatusNotifierItem, RawStatusNotifierItem, solidPixmap} from './statusNotifierItem.js';
 
 function parseArgs(argv) {
     const opts = {register: 'auto'};
@@ -42,6 +47,8 @@ function parseArgs(argv) {
         case '--register': opts.register = value(); break;
         case '--no-bus-name': opts.busName = null; break;
         case '--fail-activate': opts.failActivate = true; break;
+        case '--reregister': opts.reregister = true; break;
+        case '--malformed': opts.malformed = true; break;
         case '--pixmaps': opts.iconPixmap = value().split(',').map(n => solidPixmap(Number(n))); break;
         default: throw new Error(`unknown option ${arg}`);
         }
@@ -55,6 +62,39 @@ try {
 } catch (e) {
     printerr(e.message);
     System.exit(2);
+}
+
+if (opts.malformed) {
+    const raw = new RawStatusNotifierItem({
+        Id: ['s', 'org.example.Malformed'],
+        Status: ['u', 7],
+        Title: ['i', 3],
+        IconName: ['as', ['not', 'a', 'name']],
+        IconPixmap: ['a(iiay)', [[64, 64, new Uint8Array(3)]]],
+        OverlayIconName: ['s', 'no-such-overlay-icon'],
+        ToolTip: ['s', 'malformed'],
+    }).start();
+    try {
+        await raw.register();
+    } catch (e) {
+        printerr(`registration failed: ${e.message}`);
+    }
+    print(`ready - ${raw.uniqueName}`);
+    const stdin = new Gio.DataInputStream({
+        base_stream: new GioUnix.InputStream({fd: 0, close_fd: false}),
+    });
+    const loop = new GLib.MainLoop(null, false);
+    const drain = () => stdin.read_line_async(GLib.PRIORITY_DEFAULT, null, (s, res) => {
+        const [line] = s.read_line_finish_utf8(res);
+        if (line === null || line.trim() === 'quit')
+            loop.quit();
+        else
+            drain();
+    });
+    drain();
+    loop.run();
+    raw.stop();
+    System.exit(0);
 }
 
 const {register, ...itemOptions} = opts;

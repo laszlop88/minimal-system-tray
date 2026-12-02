@@ -466,6 +466,58 @@ if [[ "${MST_INTEGRATION_INNER:-}" == 1 ]]; then
     [[ "$after" == "$baseline" ]] || fail "churn: leftovers after disable: $after (baseline $baseline)"
     wait "${item_pids[@]}" 2>/dev/null || true # never a bare wait: the shell is a child too
     echo "load: 20 items appeared and left at once, no icon left; load pass took $(( $(date +%s) - load_started ))s"
+
+    # Lock pass (T-030; NFR-REL-02, FR-LIFE-03): the watcher vanishes and
+    # returns as on a screen lock, which disables extensions. The GTK test
+    # app (KDE-style name, also found by the bus scan) and an Ayatana-style
+    # item registered by path on its unique name re-register like SNI
+    # libraries; each enable must show both exactly once. Then an item with
+    # wrong property types and no usable icon gets the fallback icon with a
+    # WARN, and nothing throws (the outer part checks the whole log for errors).
+    gnome-extensions enable "$UUID"
+    wait_state '^(ACTIVE|ENABLED)$' "lock: enable"
+    mkfifo "$MST_WORK/lock.fifo" "$MST_WORK/lock-app.fifo"
+    WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo \
+        gjs -m "$MST_REPO/tests/mocks/gtk-app.js" --stdin <"$MST_WORK/lock-app.fifo" >>"$MST_APP_LOG" 2>&1 &
+    lock_app_pid=$!
+    exec 9>"$MST_WORK/lock-app.fifo"
+    gjs -m "$MST_REPO/tests/mocks/sni-item.js" --id org.example.Ayatana --no-bus-name --register path \
+        --reregister <"$MST_WORK/lock.fifo" >>"$MST_MOCK_LOG" 2>&1 9>&- &
+    lock_item_pid=$!
+    exec 8>"$MST_WORK/lock.fifo"
+    wait_icons 2 "lock: GTK app and path-registered item"
+    for cycle in 1 2 3; do
+        gnome-extensions disable "$UUID"
+        wait_state '^(INACTIVE|DISABLED)$' "lock cycle $cycle: disable"
+        gnome-extensions enable "$UUID"
+        wait_state '^(ACTIVE|ENABLED)$' "lock cycle $cycle: enable"
+        wait_icons 2 "lock cycle $cycle: both items back"
+        sleep 0.5 # a late duplicate registration would add an icon now
+        [[ "$(icon_count)" -eq 2 ]] || fail "lock cycle $cycle: $(icon_count) icons, expected 2"
+    done
+    echo "lock: 3 disable/enable cycles, the GTK app and the path-registered item came back once each"
+
+    malformed_line=$(wc -l <"$log")
+    # Children must not inherit the fifo writers, or they never see EOF.
+    gjs -m "$MST_REPO/tests/mocks/sni-item.js" --malformed <"$MST_WORK/lock.fifo" >>"$MST_MOCK_LOG" 2>&1 8>&- 9>&- &
+    malformed_pid=$!
+    wait_icons 3 "malformed: item shown"
+    for _ in $(seq $((STATE_TIMEOUT * 10))); do
+        tail -n +"$((malformed_line + 1))" "$log" | grep -qF "[TrayIcon] WARN no usable icon; showing the fallback" && break
+        sleep 0.1
+    done
+    tail -n +"$((malformed_line + 1))" "$log" | grep -qF "[TrayIcon] WARN no usable icon; showing the fallback" ||
+        fail "malformed: no fallback icon warning"
+    tail -n +"$((malformed_line + 1))" "$log" | grep -qF "[SNIItem] WARN item property problem" ||
+        fail "malformed: property problems not reported"
+    echo quit >&9
+    exec 9>&-
+    exec 8>&- # both mock items exit
+    wait_icons 0 "lock: items removed after exit"
+    wait "$lock_app_pid" "$lock_item_pid" "$malformed_pid" 2>/dev/null || true
+    gnome-extensions disable "$UUID"
+    wait_state '^(INACTIVE|DISABLED)$' "lock: disable"
+    echo "malformed: wrong types reported, fallback icon shown, removed on exit"
     gnome-extensions disable "$HELPER_UUID"
 
     stop_shell

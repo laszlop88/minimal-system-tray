@@ -116,9 +116,17 @@ export class MockStatusNotifierItem {
      * @param {boolean} [options.failActivate] Activate() replies UnknownMethod
      * @param {Function} [options.onActivate] (x, y) after a successful
      *   Activate() reply, e.g. to show or hide a window
+     * @param {boolean} [options.reregister] once registered, register again
+     *   whenever a watcher (re)appears, as SNI libraries do (the watcher
+     *   vanishes and returns on a screen lock or an extension restart)
      */
     constructor(options = {}) {
-        const {busName, objectPath, failActivate, onActivate, ...props} = options;
+        const {busName, objectPath, failActivate, onActivate, reregister, ...props} = options;
+        this.reregister = reregister ?? false;
+        this.registrations = 0;
+        this._registerForm = null;
+        this._watcherWatch = 0;
+        this._watcherGone = false;
         this.busName = busName === undefined
             ? `org.kde.StatusNotifierItem-${new Gio.Credentials().get_unix_pid()}-${++nameCounter}`
             : busName;
@@ -150,6 +158,19 @@ export class MockStatusNotifierItem {
             if (reply !== 1)
                 throw new Error(`could not own ${this.busName} (reply ${reply})`);
         }
+        if (this.reregister) {
+            this._watcherWatch = Gio.bus_watch_name_on_connection(this.connection, WATCHER_NAME,
+                Gio.BusNameWatcherFlags.NONE,
+                () => {
+                    if (!this._watcherGone || !this._registerForm)
+                        return;
+                    this._watcherGone = false;
+                    this.register(this._registerForm).catch(e => printerr(`re-registration failed: ${e.message}`));
+                },
+                () => {
+                    this._watcherGone = true;
+                });
+        }
         return this;
     }
 
@@ -161,6 +182,8 @@ export class MockStatusNotifierItem {
      * @returns {Promise<void>} resolves when the watcher replied
      */
     register(form = this.busName ? 'service' : 'path') {
+        this._registerForm = form;
+        this.registrations++;
         const arg = form === 'service' ? this.busName ?? this.uniqueName : this.objectPath;
         return new Promise((resolve, reject) => {
             this.connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
@@ -180,6 +203,10 @@ export class MockStatusNotifierItem {
     stop() {
         if (!this.connection)
             return;
+        if (this._watcherWatch) {
+            Gio.bus_unwatch_name(this._watcherWatch);
+            this._watcherWatch = 0;
+        }
         this._exported?.unexport();
         this._exported = null;
         this.connection.close_sync(null);
@@ -287,5 +314,72 @@ export class MockStatusNotifierItem {
             },
         };
         return impl;
+    }
+}
+
+/**
+ * An item that exposes whatever properties and types it is given, to test
+ * malformed and incomplete SNI implementations (NFR-REL-03). The usual mock
+ * cannot do that: its interface XML fixes the types.
+ *
+ *     new RawStatusNotifierItem({Status: ['u', 7], IconPixmap: ['as', ['x']]}).start();
+ *
+ * Properties not listed do not exist. Signals are not supported.
+ */
+export class RawStatusNotifierItem {
+    /**
+     * @param {object} props property name -> [D-Bus type, value]
+     * @param {object} [options] options
+     * @param {string} [options.objectPath] default `/StatusNotifierItem`
+     */
+    constructor(props, {objectPath = DEFAULT_ITEM_PATH} = {}) {
+        this.props = props;
+        this.objectPath = objectPath;
+        this.connection = null;
+        this._exported = null;
+    }
+
+    get uniqueName() {
+        return this.connection?.get_unique_name() ?? null;
+    }
+
+    start() {
+        const properties = Object.entries(this.props)
+            .map(([name, [type]]) => `<property name="${name}" type="${type}" access="read"/>`).join('');
+        const xml = `<node><interface name="${SNI_INTERFACE}">${properties}
+            <method name="Activate"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
+            </interface></node>`;
+        const impl = {ActivateAsync: (_p, invocation) => invocation.return_value(null)};
+        for (const [name, [, value]] of Object.entries(this.props))
+            Object.defineProperty(impl, name, {get: () => value, enumerable: true});
+        this.connection = openPrivateConnection();
+        this._exported = Gio.DBusExportedObject.wrapJSObject(xml, impl);
+        this._exported.export(this.connection, this.objectPath);
+        return this;
+    }
+
+    /** Register by object path (the unique name is the service). */
+    register() {
+        return new Promise((resolve, reject) => {
+            this.connection.call(WATCHER_NAME, WATCHER_PATH, WATCHER_NAME,
+                'RegisterStatusNotifierItem', new GLib.Variant('(s)', [this.objectPath]),
+                null, Gio.DBusCallFlags.NONE, 5000, null, (conn, res) => {
+                    try {
+                        conn.call_finish(res);
+                        resolve();
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+        });
+    }
+
+    stop() {
+        if (!this.connection)
+            return;
+        this._exported?.unexport();
+        this._exported = null;
+        this.connection.close_sync(null);
+        this.connection = null;
     }
 }

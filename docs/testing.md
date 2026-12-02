@@ -60,7 +60,14 @@ Shared D-Bus helpers live in `tests/dbus/lib/dbus.js`: `sessionBus()`,
 its `pid` and bus names and `kill()` (SIGKILL, a crash), `freeze()` /
 `thaw()` (SIGSTOP / SIGCONT: owns its names but answers nothing) and
 `quit()`; `tests/dbus/crashRestart.test.js` (T-029) uses it for crashes,
-restarts and identity races.
+restarts and identity races. `tests/dbus/lib/pipeline.js` wires the tray
+pipeline of `extension.js` without GNOME Shell (watcher, tray manager with
+real item proxies and identity resolver, notification dots; the window
+tracker is faked by PID): `startPipeline({beforePid, callTimeout})` and
+`withPipeline(options, fn)`, which also kills the children started with
+`p.spawn(args)`. `tests/dbus/malformedItems.test.js` (T-030) uses it for
+wrong types, missing properties, late and hung items, and the watcher
+vanishing and returning.
 
 Always `await nextSignal(...)` **before** triggering the signal: subscribing
 installs a match rule asynchronously, and the helper does a bus round trip so
@@ -88,13 +95,21 @@ item.stop();
 
 Options: any SNI property in camelCase, `busName` (default
 `org.kde.StatusNotifierItem-<pid>-<n>`; `null` for unique name only),
-`objectPath`, `failActivate` (Activate replies `UnknownMethod`).
+`objectPath`, `failActivate` (Activate replies `UnknownMethod`),
+`reregister` (register again whenever the watcher reappears, as SNI
+libraries do; `registrations` counts the calls).
 `solidPixmap(size)` builds a valid ARGB32 pixmap.
+
+`RawStatusNotifierItem({Name: [type, value], …})` exports exactly the given
+properties with the given D-Bus types (for example `Status: ['u', 7]`), for
+malformed and incomplete items; it registers by path and has no signals.
 
 Standalone, for a nested shell or manual checks:
 
 ```bash
-gjs -m tests/mocks/sni-item.js --id demo --icon mail-unread [--register service|path|none] [--fail-activate]
+gjs -m tests/mocks/sni-item.js --id demo --icon mail-unread [--register service|path|none] [--fail-activate] \
+    [--no-bus-name] [--reregister] [--pixmaps 16,32,64]
+gjs -m tests/mocks/sni-item.js --malformed   # wrong types, no usable icon; exits on EOF or quit
 # stdin commands: status NeedsAttention | icon <name> | title <text> |
 #                 attention <name> | overlay <name> | calls | quit
 ```
@@ -106,7 +121,8 @@ and an SNI item (the mock above), application ID `org.example.MockTrayApp`.
 Its desktop file is `tests/mocks/share/applications/org.example.MockTrayApp.desktop`;
 the shell must see it (through `XDG_DATA_DIRS`) to match the window to the
 application. The SNI item registers once the window is mapped, so identity
-resolution finds the app through its window (`step=window-tracker`).
+resolution finds the app through its window (`step=window-tracker`). It
+registers again whenever the watcher reappears.
 
 ```bash
 gjs -m tests/mocks/gtk-app.js [--ignore-activate] [--icon NAME] [--attention-icon NAME] \
@@ -212,7 +228,13 @@ the baseline exactly. In the first cycle the probe must also *see* the
 extension (actors, owned watcher, one extra handler per signal, more match
 rules), so a blind probe cannot pass. Then 20 items appear and all exit at
 once and must leave no icon. Run the full version with
-`LOAD_CYCLES=50 make test-integration` (about 20 s).
+`LOAD_CYCLES=50 make test-integration` (about 20 s). Last, the **lock** pass
+(T-030): with the GTK test app and an item registered by path on its unique
+name (both re-registering, the second invisible to the watcher's bus scan),
+the extension is disabled and enabled 3 times, as on a screen lock; each
+enable must show both exactly once. Then `sni-item.js --malformed` must be
+shown with the fallback icon (`no usable icon; showing the fallback`) and its
+`item property problem` warnings, and all icons go when the items exit.
 
 The shell log up to the load pass is then checked (the load pass checks
 itself as it goes):

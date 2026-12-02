@@ -150,6 +150,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   integration test crashes and restarts the GTK test app while its dot is
   set and checks one fresh icon, a new PID with the same desktop ID and no
   stale dot.
+- Disconnect and malformed-data tests (T-030): D-Bus tests for items with
+  wrong property types or no properties, registrations pointing at no
+  object, items answering late or never (dropped with a WARN after the call
+  timeout), and items coming back exactly once after the watcher vanishes and
+  returns; mock items can re-register like SNI libraries (`reregister`,
+  `--reregister`) and `RawStatusNotifierItem` / `sni-item.js --malformed`
+  expose arbitrary property types. The integration test's lock pass cycles
+  the extension with the GTK app and a path-registered item, and shows a
+  malformed item with the fallback icon.
 - Claude Code configuration: `CLAUDE.md`, permissions, a pre-commit hook that
   runs `make check`, and `/new-adr` and `/next-step` skills.
 

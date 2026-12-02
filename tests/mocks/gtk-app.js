@@ -172,6 +172,7 @@ function startItem() {
     item = new MockStatusNotifierItem({
         id: APP_ID, title: 'Mock Tray App', iconName: opts.icon,
         attentionIconName: opts.attentionIcon, onActivate,
+        reregister: true, // like real SNI libraries (T-030)
     });
     const recordCalls = item.calls.push.bind(item.calls);
     item.calls.push = (...entries) => {

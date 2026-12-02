@@ -411,11 +411,14 @@ checklist (agreed on 2026-12-02).
 
 ### T-030: Disconnects and malformed SNI data
 
-- **Status:** todo
+- **Status:** done
 - **Covers:** NFR-REL-02, NFR-REL-03, FR-LIFE-03
 - **Acceptance criteria:**
   - Mock items that reply slowly or never, drop off the bus during a property fetch, or send invalid pixmaps, missing properties or wrong types each get a fallback icon or are ignored with a WARN; the shell never throws.
   - Items re-register after a disable/enable cycle as after a screen lock (the watcher vanishes and reappears), with the mock and the GTK test app.
+- **ADRs:** none
+- **Commit:** `test(dbus): disconnects and malformed SNI data (T-030)`
+- **Note:** no product bug found; the existing normalization, fallback icon and watcher handling held. The item call timeout (5 s) is now injectable for tests; an item that never answers its first `GetAll` is dropped with a WARN and comes back only if it registers again. Mock items gained `reregister` (watcher reappears → register again, as SNI libraries do) and `RawStatusNotifierItem` for arbitrary property types. Re-registration after a disable/enable relies on the application re-registering, except for KDE-style names, which the watcher's bus scan also finds; duplicates from both are ignored. Integration run 15–16 s, stable over 3 runs.
 
 ### T-031: Testing real applications (spike and ADR)
 
